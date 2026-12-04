@@ -3,11 +3,19 @@
 # A part of the project gets the highest tier among its reasons: high, medium
 # or low. The order of the reasons here is the order they are shown in.
 # The texts shown to the creator are in text/<language>.toml.
+#
+# Most reasons come from the capability map: what a part can do. The ones in
+# [from_findings] come from a finding in the file of the part, when the finding
+# counts towards the verdict (high or medium confidence). A finding in a file
+# that is not a part of the map moves nothing.
 
 # Permission modes that switch every question off.
 bypass_modes = ["bypassPermissions"]
 
 [tiers]
+no_authentication = "high"
+no_authorization = "high"
+dangerous_combination = "high"
 free_form_input = "high"
 runs_commands = "high"
 loads_unsafely = "high"
@@ -17,6 +25,7 @@ data_access_unknown = "high"
 any_command_allowed = "high"
 no_permission_prompts = "high"
 runs_by_itself = "high"
+excessive_permission = "medium"
 uses_network = "medium"
 reads_data = "medium"
 starts_program = "medium"
@@ -25,3 +34,10 @@ allowed_without_asking = "medium"
 sets_permission_mode = "medium"
 runs_an_agent = "medium"
 no_outside_effect = "low"
+
+# check_id = the reason its finding adds to the part of its file.
+[from_findings]
+access-no-authentication = "no_authentication"
+access-no-authorization = "no_authorization"
+risk-dangerous-combination = "dangerous_combination"
+access-excessive-permission = "excessive_permission"

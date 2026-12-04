@@ -71,7 +71,8 @@ change that finds it.
 
 | Gap | Example of what is missed | In the design? | What closes it |
 | --- | --- | --- | --- |
-| It knows only what the capability map knows | Authentication, personal data, secrets, content written by strangers, complex logic | Yes: the TDD lists them as signals of the risk map | The checkers with a model, in step 5 |
+| Beyond what a part can do, it knows only the findings of the access checker | Personal data, secrets, content written by strangers, complex logic | Yes: the TDD lists them as signals of the risk map | The other checkers with a model, in steps 5c to 5f |
+| A finding in a file that is not a part of the map moves nothing | A confirmed finding in a helper module that a tool imports | Not planned | Follows the gap of files of one feature that are not joined |
 | One group per file. Files of one feature are not joined | A skill and the MCP server it uses are two groups | The TDD has it as an open question | Needs judgment, so a model |
 | A script that a skill or a hook runs belongs to no group | A hook that runs `scripts/check.py`: the hook is listed, the script is not | Not planned | Follow the command of a hook or the steps of a skill to the file |
 
@@ -94,7 +95,6 @@ change that finds it.
 | The verdict of the verifier is carried by the model session | Code checks every finding against the files, but cannot check that the session passed on what the verifier said unchanged | Not planned | A local MCP server, where the verifier reports to code directly. Out of the first version |
 | The full audit does not look up dependencies | A full report lists the dependencies as not looked up | Decided in step 5a: a command that may run without asking must not send anything | Run `/honeywagon:audit lookup` as well |
 | The checker's own reason is not shown | Every finding of one check reads the same consequence. What the checker saw in this project is lost | The design has a writer that words each finding. Out of the first version | The writer |
-| The findings of a model do not reach the risk map | A server without authentication found by the checker does not move its part to "Look first" | Yes: the TDD lists authentication as a signal of the risk map | Build the risk map after the checkers |
 | The checkers are not measured | Whether a prompt finds the planted mistakes is judged by eye, on a few runs | Model-based measurements are out of the first version | The runner with the Agent SDK |
 
 ## Waiting for a later step

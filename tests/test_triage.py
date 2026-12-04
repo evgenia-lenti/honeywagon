@@ -1,18 +1,54 @@
 import json
 
+import pytest
 from conftest import FIXTURE_NAMES, ProjectMaker, fixture_project
 
 from honeywagon.capability import analyse, capability_map
+from honeywagon.checks import load_checks, load_model_checks
 from honeywagon.datafiles import load_data, load_texts
 from honeywagon.files import Project, load_project
-from honeywagon.models import RISK_TIERS, RiskGroup
+from honeywagon.models import RISK_TIERS, Finding, Origin, RiskGroup
 from honeywagon.pipeline import run_audit
 from honeywagon.triage import KINDS, risk_map
 
+# A tool that only reads a file: a part to look at next, not first.
+READER = (
+    "from mcp.server import MCPServer\n\n"
+    'mcp = MCPServer("x")\n\n\n'
+    "@mcp.tool()\ndef notes() -> str:\n"
+    '    return open("notes.txt").read()\n'
+)
+
+
+def finding(
+    check_id: str = "access-no-authentication",
+    file: str = "server.py",
+    confidence: str = "medium",
+) -> Finding:
+    return Finding(
+        id=f"{check_id}-1",
+        check_id=check_id,
+        title="title",
+        file=file,
+        line=3,
+        evidence='mcp = MCPServer("x")',
+        consequence="consequence",
+        severity="critical",
+        confidence=confidence,
+        fix_effort="complex",
+        suggestion=None,
+        origin=Origin(layer="model", source="checker.access"),
+        verification="confirmed" if confidence == "medium" else "uncertain",
+    )
+
+
+def groups_with(project: Project, *findings: Finding) -> dict[str, RiskGroup]:
+    risks = risk_map(capability_map(analyse(project)), findings)
+    return {group.name: group for group in risks.groups}
+
 
 def groups_of(project: Project) -> dict[str, RiskGroup]:
-    risks = risk_map(capability_map(analyse(project)))
-    return {group.name: group for group in risks.groups}
+    return groups_with(project)
 
 
 def fixture_groups(name: str) -> dict[str, RiskGroup]:
@@ -198,3 +234,54 @@ def test_file_with_a_mode_and_a_hook_is_one_settings_part(
         "runs_by_itself": ("Stop",),
         "sets_permission_mode": ("acceptEdits",),
     }
+
+
+def test_reader_alone_is_looked_at_next(make_project: ProjectMaker) -> None:
+    (group,) = groups_of(make_project({"server.py": READER})).values()
+
+    assert (group.tier, reasons(group)) == ("medium", {"reads_data": ("notes",)})
+
+
+def test_finding_that_counts_moves_its_part_first(make_project: ProjectMaker) -> None:
+    project = make_project({"server.py": READER})
+
+    (group,) = groups_with(project, finding()).values()
+
+    assert (group.kind, group.tier) == ("code_tools", "high")
+    assert reasons(group) == {"no_authentication": (), "reads_data": ("notes",)}
+
+
+def test_uncertain_finding_moves_nothing(make_project: ProjectMaker) -> None:
+    project = make_project({"server.py": READER})
+
+    assert groups_with(project, finding(confidence="low")) == groups_of(project)
+
+
+def test_finding_outside_every_part_adds_no_part(make_project: ProjectMaker) -> None:
+    project = make_project({"server.py": READER, "helpers.py": "x = 1\n"})
+
+    assert groups_with(project, finding(file="helpers.py")) == groups_of(project)
+
+
+def test_finding_of_a_check_not_listed_moves_nothing(
+    make_project: ProjectMaker,
+) -> None:
+    project = make_project({"server.py": READER})
+
+    unlisted = finding(check_id="inject-sql")
+
+    assert groups_with(project, unlisted) == groups_of(project)
+
+
+@pytest.mark.parametrize(
+    ("check_id", "reason"), sorted(load_data("risk.toml")["from_findings"].items())
+)
+def test_every_check_that_moves_a_part_exists_and_its_reason_has_a_tier(
+    check_id: str, reason: str
+) -> None:
+    checks = {c.check_id for c in load_checks()} | {
+        c.check_id for c in load_model_checks()
+    }
+
+    assert check_id in checks
+    assert reason in load_data("risk.toml")["tiers"]

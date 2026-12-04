@@ -1,14 +1,20 @@
 """The risk map: which parts of a project deserve attention first.
 
-It is built from the capability map alone, before any check runs. It is a
-guide for attention: it reports no finding and it changes no verdict.
+It is built from the capability map, and then from the findings that count
+towards the verdict, so that a part where a checker found and the verifier
+confirmed a missing authentication comes first. It is a guide for attention:
+it reports no finding and it changes no verdict.
 """
 
+from collections.abc import Sequence
+
+from honeywagon.classify import COUNTING_CONFIDENCES
 from honeywagon.datafiles import load_data
 from honeywagon.models import (
     RISK_TIERS,
     Capability,
     CapabilityMap,
+    Finding,
     RiskGroup,
     RiskMap,
     RiskReason,
@@ -60,7 +66,29 @@ def _tool_reasons(tool: Capability) -> list[str]:
     return reasons or ["no_outside_effect"]
 
 
-def risk_map(capabilities: CapabilityMap) -> RiskMap:
+def _add_findings(
+    parts: _Parts, findings: Sequence[Finding], from_findings: dict[str, str]
+) -> None:
+    """Add the reasons that findings give to the parts they were found in.
+
+    Only a finding that counts towards the verdict moves a part, so an
+    uncertain one changes the map no more than it changes the verdict. A
+    finding outside every part adds none, because the kind of the part would
+    be a guess.
+    """
+    for finding in findings:
+        reason = from_findings.get(finding.check_id)
+        if (
+            reason
+            and finding.confidence in COUNTING_CONFIDENCES
+            and finding.file in parts.kinds
+        ):
+            kind = min(parts.kinds[finding.file], key=KINDS.index)
+            parts.add(finding.file, kind, reason)
+
+
+def risk_map(capabilities: CapabilityMap, findings: Sequence[Finding] = ()) -> RiskMap:
+    """Rank the parts of the project by what they can do and what was found."""
     rules = load_data("risk.toml")
     tiers: dict[str, str] = rules["tiers"]
     agent_files = {agent.declared_in.file for agent in capabilities.agents}
@@ -93,6 +121,7 @@ def risk_map(capabilities: CapabilityMap) -> RiskMap:
     for server in capabilities.mcp_servers:
         reason = "connects_to_remote_server" if server.remote else "starts_program"
         parts.add(server.declared_in.file, "mcp_servers", reason, server.name)
+    _add_findings(parts, findings, rules["from_findings"])
 
     order = sorted(tiers, key=lambda key: RISK_TIERS.index(tiers[key]))
     groups = []

@@ -147,7 +147,6 @@ def run_audit(root: Path, lookup: Lookup | None = None) -> RunResult:
             safe_evidence(" ".join(package)) for package in analysis.advisories
         )
         capabilities = capability_map(analysis)
-        risks = risk_map(capabilities)
         not_checked.extend(analysis.not_checked)
         seen: Counter[str] = Counter()
         for check in load_checks():
@@ -158,6 +157,7 @@ def run_audit(root: Path, lookup: Lookup | None = None) -> RunResult:
             for hit in check.function(analysis, check.options):
                 findings.append(_finding(check, hit, seen, origin))
         findings = list(_sorted(findings))
+        risks = risk_map(capabilities, findings)
         verdict_key, triggered_by = propose_verdict(findings)
         if analysis.tools:
             not_checked.extend(_not_covered(key) for key in NOT_COVERED_IN_CODE)
@@ -203,6 +203,7 @@ def finalize_audit(root: Path, runs: Mapping[str, CheckerRun]) -> RunResult:
     through `audit validate` before: the report must not depend on the session
     that ran the checkers having done each step. A finding the verifier
     rejected is dropped. One it did not confirm stays, with low confidence.
+    The risk map is built again, so that a confirmed finding moves its part.
     Dependencies are never looked up here; that needs its own request.
     """
     result = run_audit(root)
@@ -252,6 +253,7 @@ def finalize_audit(root: Path, runs: Mapping[str, CheckerRun]) -> RunResult:
         result,
         layers_ran=(LAYER, "model") if completed else result.layers_ran,
         checks_ran=tuple(checks_ran),
+        risk_map=risk_map(result.capability_map, ordered),
         findings=ordered,
         verdict=replace(
             result.verdict,

@@ -68,6 +68,21 @@ def test_finding_the_verifier_never_judged_has_low_confidence() -> None:
     assert finding.confidence == "low"
 
 
+def risk_reasons(result: RunResult, part: str) -> set[str]:
+    (group,) = [g for g in result.risk_map.groups if g.name == part]
+    return {reason.key for reason in group.reasons}
+
+
+def test_confirmed_finding_adds_its_reason_to_the_risk_map() -> None:
+    assert "no_authentication" in risk_reasons(finalize(no_auth()), "server.py")
+
+
+def test_uncertain_finding_leaves_the_risk_map_as_it_was() -> None:
+    result = finalize(no_auth(verification="uncertain"))
+
+    assert result.risk_map == run_audit(SERVER).risk_map
+
+
 def test_rejected_finding_is_dropped() -> None:
     assert model_findings(finalize(no_auth(verification="rejected"))) == []
 

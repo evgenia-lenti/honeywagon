@@ -309,13 +309,14 @@ It is used in three places:
 
 Automatically generated files (lockfiles, compiled files) go into a separate group and are skipped by the checkers.
 
-**First version, as built.** The deterministic core builds a simpler map, from the capability map alone:
+**First version, as built.** The core builds a simpler map, from the capability map and, after the checks, from the findings that count towards the verdict:
 
 - **Groups.** One group per file that gives capabilities: a `SKILL.md`, a Python file with tools or an agent, a file with hooks, the `.mcp.json`, a settings file. Files that belong to one feature are not joined, and a script that a skill or a hook runs belongs to no group.
 - **Tiers.** `high`, `medium` and `low`. Each fact in the capability map is a reason with its own tier, defined in a data file, and a group gets the highest tier among its reasons. `high`: a tool with free-form input, a tool that runs commands, a tool that loads data in a way that can run code, a tool that changes or deletes data, a tool whose data access could not be read, a hook, any shell command allowed without asking, a permission mode that never asks. `medium`: a tool that uses the network or reads data, a file that starts an MCP server, tools allowed without asking with limits, an agent. `low`: a tool that touches nothing outside the program.
+- **Reasons from findings.** A data file names the checks whose finding adds a reason to the group of its file: today the four checks of the access checker. `high`: no authentication, no authorization, a dangerous combination. `medium`: more permission than needed. Only a finding with `high` or `medium` confidence adds one, so an uncertain finding moves the map no more than it moves the verdict. A finding in a file that is not a group adds no group, because its kind would be a guess. The map reads findings and still produces none. `audit finalize` builds the map again with the findings of the checkers.
 - **In the report** the tiers are shown as an order of attention ("Look first", "Look next", "Look last"), with the reasons and the names of the tools under each group. They are not called risk levels, because a correct project has groups in the first tier too.
 
-The signals that need judgment are not computed: authentication and authorization, personal data, secrets, untrusted content, complex logic, code that looks generated in one go. They wait for the checkers with a model.
+Authentication and authorization come from the access checker, through its findings. The other signals that need judgment are not computed: personal data, secrets, untrusted content, complex logic, code that looks generated in one go. They wait for the other checkers with a model.
 
 ### Classification and verdict
 

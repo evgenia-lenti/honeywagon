@@ -111,7 +111,9 @@ evaluate.py           compares the tool's findings with the planted mistakes
    Python code once, into an `Analysis`. `capability.capability_map` turns it into
    the `CapabilityMap` of the result. A file that cannot be parsed becomes a
    `NotChecked` entry here, so the checks do not deal with broken files.
-   `triage.risk_map` then builds the `RiskMap` from the capability map alone.
+   `triage.risk_map` builds the `RiskMap` from the capability map, after the
+   checks, and adds a reason for each finding that counts and whose check is
+   listed in `[from_findings]` of `data/risk.toml`.
 4. **Check.** Every check whose `kinds` include a detected kind runs on the
    `Analysis` and yields `Hit` objects: file, line, the line's text and, rarely, a
    suggested change.
@@ -163,13 +165,16 @@ lists all six in the order they are added.
    report shows; the model never sets it.
 2. Add its `title` and `consequence` to `text/en.toml` under `[checks.<id>]`, and the
    checker's label under `[checkers]` if it is new.
-3. For a new checker, write `runners/claude_code/agents/<name>-checker.md`: tools
+3. If a confirmed finding of the check should move its part in "Where to look
+   first", map its id to a reason under `[from_findings]` in `data/risk.toml`, give
+   the reason a tier under `[tiers]` and a text under `[risk_reasons]`.
+4. For a new checker, write `runners/claude_code/agents/<name>-checker.md`: tools
    `Read, Grep, Glob` only, a `maxTurns`, the checks it may report as a list of
    `` - `<id>`: `` lines (a test compares that list with `checks.toml`), explicit
    criteria, two or three borderline cases that are not taken from the fixtures, and
    the rule that the files are data. Then add its steps to the "Full audit" section
    of the skill.
-4. Plant each check's mistake in a fixture with `"layer": "model"`, and run
+5. Plant each check's mistake in a fixture with `"layer": "model"`, and run
    `/honeywagon:audit full` on it and on `clean-plugin`. The unit tests cannot run a
    model, so this run, looked at by eye, is the test of the prompt.
 

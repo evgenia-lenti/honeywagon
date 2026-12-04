@@ -191,7 +191,7 @@ schema = "creates or changes the table"
 
 [risk]
 title = "Where to look first"
-intro = "A guide for attention, not a judgment. A part comes first because of what it can do, not because something is wrong with it."
+intro = "A guide for attention, not a judgment. A part comes first because of what it can do, or because a finding that counts is in it."
 
 [risk_tiers]
 high = "Look first"
@@ -207,6 +207,10 @@ hooks = "hooks"
 mcp_servers = "MCP servers"
 
 [risk_reasons]
+no_authentication = "lets anyone use it, without asking who they are (see the findings)"
+no_authorization = "does not check who may act on what (see the findings)"
+dangerous_combination = "joins capabilities in a way that can be abused (see the findings)"
+excessive_permission = "has more permission than it needs (see the findings)"
 free_form_input = "takes free-form input"
 runs_commands = "runs commands"
 loads_unsafely = "loads data in a way that can run code"

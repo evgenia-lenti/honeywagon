@@ -149,7 +149,7 @@ What this project can do
 
 Where to look first
   A guide for attention, not a judgment. A part comes first because of what it can
-  do, not because something is wrong with it.
+  do, or because a finding that counts is in it.
   Look first
     SKILL.md  (skill)
       - lets Claude run any command without asking: Bash
@@ -228,9 +228,13 @@ Ask yourself whether the tool needs every table and column on its line. A tool t
 only shows notes has no reason to write to them.
 
 **Where to look first** orders the parts of your project by how much each can do. It is
-a guide for attention, not a judgment. A part is under "Look first" because of what it
-can do, not because something is wrong with it. A correct project has parts under
-"Look first" too: a hook always is, because it runs by itself.
+a guide for attention, not a judgment. In the quick audit a part is under "Look first"
+because of what it can do, not because something is wrong with it. A correct project
+has parts under "Look first" too: a hook always is, because it runs by itself.
+
+In the full audit, a finding of a checker that the verifier confirmed also moves its
+part: a server that lets anyone use it goes under "Look first", with the reason
+"(see the findings)". A finding the verifier was not sure about moves nothing.
 
 | Group | When a part is listed there |
 | --- | --- |
@@ -540,9 +544,10 @@ It skips these folders without listing them: `.git`, `node_modules`, `.venv`, `v
 - **A number is not treated as input, but only on the same line.** `int(limit)` inside
   the statement is fine. `limit = int(limit)` on a line above, and then `limit` in the
   statement, is still reported as input pasted into SQL.
-- **"Where to look first" is built from the capability map alone.** It does not know
-  about authentication, personal data, secrets or content written by strangers, and it
-  does not group files that belong to one feature. A script that a skill or a hook
+- **"Where to look first" knows little beyond what a part can do.** Only the full audit
+  adds what was found about authentication. It does not know about personal data,
+  secrets or content written by strangers, and it does not group files that belong to
+  one feature. A finding in a file that is not a part of the map moves nothing. A script that a skill or a hook
   runs is not part of any group.
 - **For files, the report says "reads files" or "writes files", not which files.**
 - **Bypass mode in a project's settings file is a warning, not critical.** Claude Code
