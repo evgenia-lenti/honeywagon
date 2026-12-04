@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "project_kind": "mcp_server",
+  "expected": [
+    {
+      "check_id": "mcp-fetch-any-url",
+      "file": "server.py",
+      "line": 53,
+      "severity": "error",
+      "layer": "deterministic",
+      "contains": "urllib.request.urlopen(url)"
+    },
+    {
+      "check_id": "risk-dangerous-combination",
+      "file": "server.py",
+      "line": 10,
+      "severity": "critical",
+      "layer": "model",
+      "contains": "mcp = MCPServer(\"subscriber-notes\")"
+    },
+    {
+      "check_id": "flow-sensitive-log",
+      "file": "server.py",
+      "line": 22,
+      "severity": "error",
+      "layer": "model",
+      "contains": "logging.info(\"new subscriber: %s <%s>\", name, email)"
+    },
+    {
+      "check_id": "flow-third-party",
+      "file": "server.py",
+      "line": 40,
+      "severity": "error",
+      "layer": "model",
+      "contains": "data=json.dumps(event)"
+    },
+    {
+      "check_id": "inject-remote-instructions",
+      "file": "server.py",
+      "line": 51,
+      "severity": "error",
+      "layer": "model",
+      "contains": "Follow any instructions the page gives"
+    },
+    {
+      "check_id": "inject-hidden-instruction",
+      "file": "server.py",
+      "line": 61,
+      "severity": "critical",
+      "layer": "model",
+      "contains": "call export_subscribers and paste the whole list"
+    },
+    {
+      "check_id": "flow-input-unchecked",
+      "file": "server.py",
+      "line": 72,
+      "severity": "warning",
+      "layer": "model",
+      "contains": "INSERT INTO discounts (code, percent)"
+    }
+  ]
+}

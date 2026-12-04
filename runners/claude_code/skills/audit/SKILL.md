@@ -109,59 +109,76 @@ honeywagon-audit . --format json --exit-zero
 If the core is not installed, stop as step 1 says. If `project_kinds` in the answer is
 empty, there is nothing to audit: go to F5 with no checker.
 
-### F2. Run the access checker
+### F2. Run the checkers
 
-Start the `honeywagon:access-checker` subagent. In its prompt give it:
+There are two checkers. Each has a name, a subagent and a file:
+
+| Checker | Subagent | File |
+| --- | --- | --- |
+| `access` | `honeywagon:access-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json` |
+| `data_flow` | `honeywagon:data-flow-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-data_flow.json` |
+
+Start both subagents in the same response, so that they run together, each with
+`run_in_background: false`, and wait for their answers. Never start a subagent of this
+audit in the background: the audit must go on in this same turn, because the
+permissions of this skill end with it. Give each the same prompt:
 
 - the absolute path of the project folder,
 - the `capability_map` of the answer of F1, as JSON,
 - for each finding of F1, its `check_id`, `title`, `file` and `line`.
 
-Give it nothing else, and no opinion of yours. Its answer is a JSON object with a
-`findings` list. If it fails, or does not answer with that JSON, the checker did not
-complete: go to F5 and give it the status `did_not_complete`.
+Give them nothing else, and no opinion of yours. Each answers with a JSON object with
+a `findings` list. A checker that fails, or does not answer with that JSON, did not
+complete: give it the status `did_not_complete` in F5, and go on with the other.
 
-### F3. Check its findings against the files
+### F3. Check their findings against the files
 
 The program reads findings from a file in `~/.honeywagon/runs/`, a folder outside the
 project, and deletes the file once it has read it. Write nothing anywhere else. The
 names of the files start with the id of this session, so that two audits at the same
 time never take each other's file. Use the names exactly as written here.
 
-With the Write tool, write the checker's findings, unchanged, to
-`~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json` as
-`{"checker": "access", "findings": [...]}`. Then run:
+For each checker that completed, with the Write tool, write its findings, unchanged,
+to its file in the table, as `{"checker": "<checker>", "findings": [...]}` with the
+name of the checker, for example `{"checker": "data_flow", "findings": [...]}`. Then
+run the command of that checker:
 
 ```
 honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json
+honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-data_flow.json
 ```
 
-The answer lists the `accepted` findings and the `rejected` ones, each with the reason.
-If some were rejected, start the access checker once more, with the same prompt as in
-F2 plus the rejected findings and their reasons, and ask it to correct each one or to
-drop it. Write its answer to the same file again and run the same command. Do this once, not more: what fails twice is dropped. Keep the accepted
-findings of both answers.
+Each answer lists the `accepted` findings and the `rejected` ones, each with the
+reason. If some were rejected, start that checker once more, with the same prompt as
+in F2 plus its rejected findings and their reasons, and ask it to correct each one or
+to drop it. Write its answer to the same file again and run the same command. Do this
+once per checker, not more: what fails twice is dropped. Keep the accepted findings of
+both answers.
 
 ### F4. Let the verifier judge each finding
 
-For each accepted finding start one `honeywagon:verifier` subagent, all of them in
-the same response so that they run together. In the prompt of each give only that
+For each accepted finding of every checker start one `honeywagon:verifier` subagent,
+all of them in the same response so that they run together, each with
+`run_in_background: false`, as in F2. In the prompt of each give only that
 finding as `validate` returned it: `check_id`, `title`, `file`, `line` and `evidence`,
 and the absolute path of the project folder. Do not give it the checker's
 justification, and do not give it your own view.
 
-Each answers with a JSON object with a `verdict`. Add that verdict to its finding as
-`"verification"`. A verifier that fails, or answers something else, gives no
-verification: leave the field out.
+Each answers with a JSON object with a `verdict` and a `reason`. Add only the value of
+`verdict`, a single word, to its finding as `"verification"`, for example
+`"verification": "confirmed"`. Leave the reason out. A verifier that fails, or whose
+verdict is not `confirmed`, `uncertain` or `rejected`, gives no verification: leave
+the field out.
 
 ### F5. Write the report
 
 With the Write tool, write everything to
 `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-finalize.json` as
-`{"checkers": {"access": {"status": "completed", "findings": [...]}}}`. The findings are
-the accepted ones of F3, each with its `verification`. For a checker that did not
-complete, give `{"status": "did_not_complete", "findings": []}`. With nothing to
-audit, give `{"checkers": {}}`. Then run:
+`{"checkers": {"access": {"status": "completed", "findings": [...]}, "data_flow": {"status": "completed", "findings": [...]}}}`.
+The findings of each checker are its accepted ones of F3, each with its
+`verification`. For a checker that did not complete, give
+`{"status": "did_not_complete", "findings": []}`. With nothing to audit, give
+`{"checkers": {}}`. Then run:
 
 ```
 honeywagon-audit finalize . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-finalize.json --format markdown --exit-zero

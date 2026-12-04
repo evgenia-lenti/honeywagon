@@ -189,8 +189,23 @@ def test_each_rejection_names_the_position_of_its_finding() -> None:
     assert [r.index for r in rejected] == [1]
 
 
-def test_access_is_the_only_checker_built() -> None:
-    assert built_checkers() == ("access",)
+def test_access_and_data_flow_are_the_checkers_built() -> None:
+    assert built_checkers() == ("access", "data_flow")
+
+
+def test_finding_of_a_check_of_another_checker_is_rejected() -> None:
+    _, rejected = verify(load_project(SERVER), KINDS, "data_flow", (finding(),))
+
+    assert rejected[0].kind == "unknown_check"
+
+
+def test_finding_of_the_data_flow_checker_is_accepted() -> None:
+    raw = finding(check_id="flow-input-unchecked")
+
+    verified, rejected = verify(load_project(SERVER), KINDS, "data_flow", (raw,))
+
+    assert rejected == []
+    assert verified[0].check.checker == "data_flow"
 
 
 def test_validate_input_names_its_checker_and_its_findings() -> None:

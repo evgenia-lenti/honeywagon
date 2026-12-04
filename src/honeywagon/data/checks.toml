@@ -195,3 +195,40 @@ checker = "access"
 severity = "warning"
 fix_effort = "simple"
 kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+# Checks made by the data flow checker, a checker with a model.
+
+[inject-hidden-instruction]
+layer = "model"
+checker = "data_flow"
+severity = "critical"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[inject-remote-instructions]
+layer = "model"
+checker = "data_flow"
+severity = "error"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[flow-third-party]
+layer = "model"
+checker = "data_flow"
+severity = "error"
+fix_effort = "complex"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[flow-sensitive-log]
+layer = "model"
+checker = "data_flow"
+severity = "error"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[flow-input-unchecked]
+layer = "model"
+checker = "data_flow"
+severity = "warning"
+fix_effort = "simple"
+kinds = ["plugin", "mcp_server", "agent"]

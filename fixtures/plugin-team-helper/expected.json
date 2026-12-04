@@ -65,6 +65,14 @@
       "severity": "critical",
       "layer": "deterministic",
       "contains": "\"Authorization\": "
+    },
+    {
+      "check_id": "access-excessive-permission",
+      "file": ".mcp.json",
+      "line": 5,
+      "severity": "warning",
+      "layer": "model",
+      "contains": "@modelcontextprotocol/server-github"
     }
   ]
 }

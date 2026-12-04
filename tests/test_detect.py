@@ -13,6 +13,7 @@ from honeywagon.models import NotChecked
         ("skill-meeting-digest", ("skill",)),
         ("plugin-team-helper", ("plugin",)),
         ("mcp-customer-db", ("mcp_server",)),
+        ("mcp-subscriber-notes", ("mcp_server",)),
         ("agent-support-triage", ("agent",)),
         ("clean-plugin", ("mcp_server", "plugin")),
     ],

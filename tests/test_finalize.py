@@ -126,9 +126,49 @@ def test_checkers_not_built_are_named_instead_of_the_whole_model_layer() -> None
     result = finalize(no_auth())
 
     not_built = [i.what for i in result.not_checked if i.reason == "checker_not_built"]
-    assert "Data flow" in not_built
+    assert "Intent versus implementation" in not_built
     assert "Access" not in not_built
+    assert "Data flow" not in not_built
     assert "model_checkers" not in reasons(result)
+
+
+def test_checker_that_did_not_complete_leaves_the_other_one_counting() -> None:
+    result = finalize_audit(
+        SERVER,
+        {
+            "access": CheckerRun("completed", (no_auth(),)),
+            "data_flow": CheckerRun("did_not_complete", ()),
+        },
+    )
+
+    [finding] = model_findings(result)
+    assert finding.id in result.verdict.triggered_by
+    assert result.layers_ran == ("deterministic", "model")
+    assert [
+        i.what for i in result.not_checked if i.reason == "checker_did_not_complete"
+    ] == ["Data flow"]
+
+
+def test_findings_of_both_checkers_are_reported_with_their_source() -> None:
+    unchecked = no_auth(
+        check_id="flow-input-unchecked",
+        line=43,
+        evidence='"INSERT INTO notes (customer_id, note) VALUES (?, ?)",',
+    )
+
+    result = finalize_audit(
+        SERVER,
+        {
+            "access": CheckerRun("completed", (no_auth(),)),
+            "data_flow": CheckerRun("completed", (unchecked,)),
+        },
+    )
+
+    assert sorted(f.origin.source for f in model_findings(result)) == [
+        "checker.access",
+        "checker.data_flow",
+    ]
+    assert "checker_did_not_complete" not in reasons(result)
 
 
 def test_completed_access_checker_covers_the_dangerous_combination() -> None:

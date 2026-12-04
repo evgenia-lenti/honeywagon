@@ -29,7 +29,7 @@ def test_every_project_kind_has_a_fixture_with_mistakes() -> None:
 
 # A fixture starts with three to five mistakes and gets one more when a new
 # check needs a place to be exercised. Beyond this it is time for a new fixture.
-MOST_MISTAKES = 8
+MOST_MISTAKES = 9
 
 
 def test_there_is_a_fixture_without_mistakes() -> None:
