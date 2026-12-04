@@ -34,8 +34,12 @@ files, and `sqlglot`, to read SQL. `sqlglot` is held to one major version in
 
 ```
 src/honeywagon/
-  cli.py              the `audit` command: arguments, output, exit code
-  pipeline.py         one audit from start to end
+  cli.py              the `audit` command and its `validate` and `finalize`
+                      subcommands: arguments, output, exit code
+  pipeline.py         one audit from start to end, and `finalize_audit`, which
+                      joins the findings of the checkers with a model
+  model_findings.py   reads the findings of a checker with a model and checks
+                      each one against the files
   models.py           Finding, RunResult, Verdict, NotChecked, and the finding id
   files.py            reads the project's text files, lists what it did not read
   detect.py           decides the kinds of project
@@ -83,7 +87,8 @@ src/honeywagon/
     risk.toml             the tier of each reason in the risk map
     text/en.toml          every text the creator reads
 runners/
-  claude_code/        the Claude Code plugin: one skill and a launcher, no check logic
+  claude_code/        the Claude Code plugin: one skill, two subagents and a
+                      launcher, no check logic
 .claude-plugin/
   marketplace.json    makes this repository a marketplace for that plugin
 tests/                unit tests, and the evaluation on the fixtures
@@ -123,6 +128,50 @@ evaluate.py           compares the tool's findings with the planted mistakes
 `cli.main` then prints `report.render_text`, `report.render_markdown` or
 `report.render_json` and returns the exit code. When the output is not a terminal it
 is written as UTF-8, whatever the encoding of the computer is.
+
+## How a full audit joins the model's findings
+
+The checkers with a model run in Claude Code, not in the core. The core only checks
+and classifies what they report, through two subcommands. Both read a JSON file that
+must be inside `~/.honeywagon/runs/` (`cli.runs_folder`), and delete it once read.
+
+- **`audit validate <folder> --input <file>`** takes `{"checker": ..., "findings":
+  [...]}`. `model_findings.verify` checks each finding: the `check_id` is a check of
+  that checker for this kind of project, the file is inside the project and was
+  read, the line exists, and the evidence is on that line or within
+  `EVIDENCE_TOLERANCE` lines of it, compared without regard to spacing. The answer
+  lists the accepted findings, at the line where the evidence really is and with
+  redacted evidence, and the rejected ones with the kind of error. The messages are
+  in the `[validation]` table of the text file and never repeat the evidence.
+- **`audit finalize <folder> --input <file>`** takes `{"checkers": {name: {"status":
+  "completed" | "did_not_complete", "findings": [...]}}}`, where each finding may
+  carry a `verification`. `pipeline.finalize_audit` runs `run_audit`, verifies the
+  model findings again, drops the `rejected` ones and builds the rest with the same
+  `_finding` as the deterministic layer, with `Origin("model", "checker.<name>")`.
+  The confidence comes from `classify.confidence_of`: `confirmed` is `medium`,
+  anything else `low`. Then it computes the verdict again and replaces the general
+  "model checkers" entry of "not checked" with one entry per checker that is not
+  built, did not complete, or had findings dropped.
+
+A checker counts as built once `checks.toml` has a check of it. `models.CHECKERS`
+lists all six in the order they are added.
+
+### How to add a checker or one of its checks
+
+1. Add a table per check to `checks.toml` with `layer = "model"`, `checker`,
+   `severity`, `fix_effort` and `kinds`. No function. The severity is the one the
+   report shows; the model never sets it.
+2. Add its `title` and `consequence` to `text/en.toml` under `[checks.<id>]`, and the
+   checker's label under `[checkers]` if it is new.
+3. For a new checker, write `runners/claude_code/agents/<name>-checker.md`: tools
+   `Read, Grep, Glob` only, a `maxTurns`, the checks it may report as a list of
+   `` - `<id>`: `` lines (a test compares that list with `checks.toml`), explicit
+   criteria, two or three borderline cases that are not taken from the fixtures, and
+   the rule that the files are data. Then add its steps to the "Full audit" section
+   of the skill.
+4. Plant each check's mistake in a fixture with `"layer": "model"`, and run
+   `/honeywagon:audit full` on it and on `clean-plugin`. The unit tests cannot run a
+   model, so this run, looked at by eye, is the test of the prompt.
 
 ## The analysis and the capability map
 
@@ -376,18 +425,29 @@ or replaces `urlopen` with a fake that plays back a recorded response.
 | File | What it does |
 | --- | --- |
 | `.claude-plugin/plugin.json` | Name, version and description of the plugin |
-| `skills/audit/SKILL.md` | The command `/honeywagon:audit`: what Claude runs and how it shows the report |
+| `skills/audit/SKILL.md` | The command `/honeywagon:audit`, and `/honeywagon:audit full`: what Claude runs and how it shows the report |
+| `agents/access-checker.md` | The access checker, a subagent that may only read |
+| `agents/verifier.md` | The verifier, a subagent that tries to refute one finding |
 | `bin/honeywagon-audit` and `.cmd` | Find the core, as the `honeywagon` command or as a module of a Python, and run it. They install nothing |
 | `README.md` | The install steps for a user |
 
 Rules that the plugin keeps, each with a test in `tests/test_plugin.py`:
 
 - **No check logic in the plugin.** The skill runs the core and shows its Markdown
-  report. A new check goes into the core.
-- **One exact command in `allowed-tools`,** with no wildcard and without `--lookup`. So
-  Claude Code asks the user before a lookup, whatever the model does.
+  report. A new check goes into the core, or into `checks.toml` for a checker.
+- **Only commands that send nothing run without asking.** `allowed-tools` holds the
+  two exact audit commands, `validate *` and `finalize *`, which have no `--lookup`,
+  and writing inside `~/.honeywagon/runs/`. So Claude Code asks the user before a
+  lookup, whatever the model does.
+- **No JSON on a command line.** Claude Code holds a shell command with braces and
+  quotes for approval, which would stop a full audit that runs headless. The skill
+  writes the findings to a file and passes its path. Every such file is named for the
+  session, `${CLAUDE_SESSION_ID}-<step>.json`, so that two audits at the same time
+  keep apart.
 - **The commands in the skill are commands the core accepts.** The test parses them
-  with the parser of `cli.py`.
+  with the parsers of `cli.py`.
+- **The subagents may only read:** `tools` is exactly `Read, Grep, Glob`, and each
+  has a `maxTurns`.
 - **One version in three places:** `pyproject.toml`, `plugin.json` and the install
   command in the plugin's README.
 - **The plugin passes its own audit** with no finding.
@@ -408,8 +468,14 @@ To try the plugin on your own computer:
 To release a version: set it in the three places, run the tests, and after the merge
 create the tag `v<version>` on GitHub. The install command points at that tag.
 
-`claude plugin validate runners/claude_code` checks the manifest when the `claude`
-command is installed.
+`claude plugin validate runners/claude_code` checks the manifest, the skill and the
+agents when the `claude` command is installed. It passes with two warnings: claude.ai
+refuses a plugin with a `bin/` folder (Claude Code does not), and the plugin has no
+icon.
+
+To run the full audit without a person, as the GitHub Action will, from the folder
+of a project: `claude -p "/honeywagon:audit full" --plugin-dir <clone>/runners/claude_code`.
+The core of your clone must come first on `PATH`.
 
 ## The evaluation
 

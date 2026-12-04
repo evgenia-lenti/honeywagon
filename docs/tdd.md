@@ -29,7 +29,7 @@ The document describes the full design. The first version implements part of it,
 
 The three simplifications:
 
-- **No MCP server.** Each checker returns its findings as JSON to the main session. The skill passes them through the `audit validate` command, which performs the same check as `report_finding`, and then through `audit finalize`, which classifies and writes the report.
+- **No MCP server.** Each checker returns its findings as JSON to the main session. The skill writes them to a file in `~/.honeywagon/runs/` and passes that file to the `audit validate` command, which performs the same check as `report_finding`, and then to `audit finalize`, which checks them again, classifies and writes the report. The core deletes each such file once it has read it. A file is needed because Claude Code holds for approval every shell command that carries JSON; see "First version, as built in step 5a".
 - **No history.** The report appears in the conversation. If the user wants it in a file, they ask for it explicitly.
 - **Restrained judgment checkers.** Findings from the practices checker and the performance and scaling checker do not exceed `warning` and are shown in a separate "Observations" section, because there are no measurements yet of how much noise they produce.
 
@@ -390,9 +390,15 @@ Every `report_finding` is checked by code before it is accepted:
 
 If it fails, the agent gets back the specific error and has one more attempt. A finding that fails twice is rejected and counted.
 
+"Near" means within three lines, the same tolerance as the comparison with the fixtures. A finding whose evidence is found a little away moves to the line where it really is, and its evidence becomes that whole line of the file, so the report always quotes the file and never the model. The `check_id` must belong to the checker that reported it and apply to the kind of project.
+
+In the first version the checker has already returned when its findings are checked, so the "one more attempt" is a new run of the same checker, given only the rejected findings and their errors. The rejected findings that are left are counted under "not checked".
+
 ### Verification
 
-The verifier is a new call with a clean history, one per finding. It receives the file, the line, the claim and the read tools. Its mission is to find why the finding may be wrong. Deterministic findings do not go through the verifier.
+The verifier is a new call with a clean history, one per finding, and all of them run together. It receives the check id and title, the file, the line and the evidence, and the read tools. It does not receive the checker's justification: that is the checker's reasoning, and the verifier must judge the claim on its own. Its mission is to find why the finding may be wrong. Deterministic findings do not go through the verifier.
+
+A finding for which no verifier answered gets `low` confidence, like an `uncertain` one.
 
 ### Prompts
 
@@ -527,11 +533,24 @@ Claude Code puts the name of the plugin in front of every command of a plugin, s
 - **Where.** `runners/claude_code/`, with a `marketplace.json` at the root of the repository that points to it. Only that folder reaches a user's computer.
 - **The core is installed apart from the plugin,** with one `pip` command that names an exact version. The plugin's `bin/honeywagon-audit` only finds the core and runs it. It installs nothing. If the core is missing, it says so and the skill shows the install steps.
 - **The report is made by code.** The core has a third output format, Markdown, for the conversation. Everything in it that comes from the audited project is written as code or escaped. The skill tells the model to show the report unchanged and to add its own short note below it.
-- **One command runs without asking.** The skill's `allowed-tools` holds the exact audit command, with no wildcard. The same command with `--lookup` is not in it, so Claude Code itself asks the user before anything is sent to the OSV database. The skill also asks in words first, and names the packages.
+- **One command runs without asking.** The skill's `allowed-tools` holds the exact audit command, with no wildcard. The same command with `--lookup` is not in it, so Claude Code itself asks the user before anything is sent to the OSV database. The skill also asks in words first, and names the packages. Step 5a adds the commands of the full audit, below; none of them can send anything.
 - **The audit changes nothing.** The skill tells the model not to edit files as part of it, also not to apply a suggested change. A fix is a separate request of the user.
 - **The plugin passes its own audit** with no finding. A test checks it.
 
-The flow of `/honeywagon:audit full`:
+**First version, as built in step 5a.** `/honeywagon:audit full` runs one checker, the access checker, and the verifier. The other five checkers come in steps 5c to 5f, and the hooks in step 5b.
+
+- **Model checks are data.** Each check a checker may report has a table in `checks.toml` with `layer = "model"`, the `checker` it belongs to, its severity and fix effort. It has no function. Title and consequence are in the text file, as for any check. So a finding of a model gets its severity from code, by its `check_id`, and reads like one of code. There is no writer in the first version.
+- **The checker returns only** `check_id`, `file`, `line`, `evidence` and a one-line `justification`. The access checker owns four checks: missing authentication, missing authorization, excessive permission, and the dangerous combination of private data, content from outside and a way out.
+- **What the checker gets.** The skill runs `audit <folder> --format json` first and gives the checker the capability map and the deterministic findings, so that it does not report them again.
+- **Findings travel in a file.** The skill writes the findings to `~/.honeywagon/runs/` with the Write tool and gives the commands only the path. Claude Code holds a shell command for approval when it contains braces together with quotes, which every JSON has, and a held command fails where nobody can approve it. The core accepts an input file only inside that folder, so that it never reads or deletes another file, and deletes it once read, because a checker may have copied a secret into it. Each file name starts with the id of the Claude Code session (`${CLAUDE_SESSION_ID}`, which Claude Code fills into the skill), so that two audits at the same time never take each other's file.
+- **`audit validate <folder> --input <file>`** answers, as JSON, with the accepted findings as the verifier should see them (the real line, the title of the check, the redacted evidence, no justification) and the rejected ones with the kind of error and a message.
+- **`audit finalize <folder> --input <file>`** runs the deterministic audit, checks every finding of a model again as `validate` does, drops the ones the verifier rejected, derives the confidence from the verification, and writes the report. It does not trust that `validate` ran. It has no `--lookup`, so that allowing it in advance never allows sending anything out; the lookup needs its own `/honeywagon:audit lookup`.
+- **What may run without asking.** The two exact audit commands (`markdown` and `json`), `audit validate *`, `audit finalize *`, and writing inside `~/.honeywagon/runs/`. The wildcards cover commands that only read the project and send nothing.
+- **The Bash tool.** The skill tells the model to run its commands with the Bash tool, never PowerShell, because the commands are written for a POSIX shell and only the Bash rules are allowed in advance. On Windows the Bash tool comes with Git for Windows.
+- **No question in the middle.** The full audit asks the user nothing, so that it also runs headless (`claude -p "/honeywagon:audit full"`), as the GitHub Action of step 6 will need.
+- **The report.** It says that both layers ran. Each checker that is not built yet, did not complete, or had findings that failed the check, is listed under "not checked". Findings with `low` confidence are listed apart, under "Uncertain", and do not count towards the verdict.
+
+The flow of `/honeywagon:audit full`, in the full design:
 
 1. The skill runs the core, which produces the capability map, the risk map and the deterministic findings.
 2. It starts in parallel the checkers that match the kind of project. Each one gets its data from `get_capability_map`.

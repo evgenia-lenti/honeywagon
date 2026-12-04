@@ -63,6 +63,17 @@ Unnecessary risks, marked as warning:
 | An agent with no limit on turns | A stuck agent keeps running and keeps costing | Set a limit |
 | A settings file that asks for no permission prompts | New versions of Claude Code ignore this inside a project. Old versions obey it and run everything without asking | Remove it. The report shows the exact change |
 
+The full audit, `/honeywagon:audit full`, also looks for four mistakes that need
+judgment. A model finds them and a second model tries to prove each one wrong, but how
+serious each one is comes from the same fixed rules:
+
+| What it finds | Marked as | Why it matters |
+| --- | --- | --- |
+| A server that anyone who reaches it can use, without saying who they are | critical | Whoever finds the address can call its tools, and nothing records who it was |
+| Private data, content written by strangers and a way to send data out, in one agent, skill or server | critical | Text written by a stranger can tell the model to send the private data out |
+| A tool that changes or reads a record by its id without checking that the caller may | error | One user can reach the records of another by giving a different id |
+| More access than the work needs, such as an administrator account for a tool that only reads | warning | When something goes wrong, the damage reaches everything the access allows |
+
 ### How to run it
 
 You run it from inside Claude Code. Open your project there and type:
@@ -89,6 +100,29 @@ Three things to know about the audit inside Claude Code:
 - **Nothing is sent anywhere, unless you say yes.** Claude may ask whether to look your
   dependencies up in a public database. It names what would be sent, and Claude Code
   asks for your permission once more before it runs.
+
+For a deeper check, type:
+
+```
+/honeywagon:audit full
+```
+
+This also runs a checker that uses a model. It reads your project the way a
+developer would and reports problems of access: who can use the project, and what it
+is allowed to reach. Each thing it reports is then given to a second model, which
+does not see the first one's reasons and tries to show that it is wrong. The program
+checks that every finding points to a real line of your files, and decides how
+serious it is and the verdict.
+
+- **It takes longer and costs more.** Each checker and each second opinion is a model
+  call, on your Claude subscription. The quick audit uses no model at all.
+- **It asks you nothing on the way.** It does not look your dependencies up. For that,
+  run `/honeywagon:audit lookup` as well.
+- **It keeps a file for a moment outside your project.** The findings pass to the
+  program through a file in `.honeywagon/runs` in your home folder, which the program
+  deletes as soon as it has read it. Nothing is written inside your project.
+- **Today it has one of the six planned checkers,** the one for access. The report
+  lists the other five under "Not checked".
 
 ### How to read the report
 
@@ -148,8 +182,8 @@ server or an agent. A project can be more than one of these.
 | No reason found not to use | Nothing serious was found in what was checked |
 | Nothing to audit | The folder has no skill, plugin, MCP server or agent, so nothing was checked |
 
-**Partial** appears when only part of the tool ran. Today it always appears, because
-the checks that need a model are not built yet.
+**Partial** appears when only part of the tool ran. Today it always appears: the quick
+audit runs no model, and the full audit has only one of its six checkers so far.
 
 **Because of** lists the findings that led to the verdict.
 
@@ -229,6 +263,16 @@ Each finding has four lines:
 
 Some findings have a fifth line, **Suggested change**. It is the line as it should
 become. The tool writes it only when it is certain of the exact text.
+
+`confidence` says how the finding was made:
+
+| Confidence | Meaning |
+| --- | --- |
+| high | Found by code, which has one right answer |
+| medium | Found by a model and confirmed by a second model, which looked for a reason it was wrong and found none. It counts towards the verdict like a high one |
+| low | Found by a model, but the second model could not settle it. It is listed apart, under **Uncertain**, and does not count towards the verdict. Judge it yourself |
+
+A finding that the second model showed to be wrong does not appear at all.
 
 **Not checked** lists what the tool did not look at, and why. Read it every time.
 
@@ -326,6 +370,22 @@ the same. In a clone of the repository the command is `.venv\Scripts\audit`.
 | `1` | At least one critical finding. A signal for scripts, not a block |
 | `2` | Usage error, for example a folder that does not exist |
 
+The full audit needs Claude Code, because its checkers are models that Claude Code
+runs. It calls two more commands of the core, which you can also run yourself:
+
+| Command | What it does |
+| --- | --- |
+| `honeywagon validate <folder> --input <file>` | Checks the findings of one checker against the files, and answers with the ones that hold and the ones that do not, and why |
+| `honeywagon finalize <folder> --input <file>` | Runs the audit, adds the findings of the checkers that hold, and writes the report. Takes `--format` and `--exit-zero`, never `--lookup` |
+
+The input is a JSON file inside `~/.honeywagon/runs/`, and it is deleted once read.
+Any other place is refused, so these commands never read or delete another file. The
+formats are in the [developer guide](developer-guide.md).
+
+Without a person present, from the folder of a project:
+`claude -p "/honeywagon:audit full"`. Claude Code needs its Bash tool for it, which on
+Windows comes with Git for Windows.
+
 ### Looking up dependencies
 
 The tool reads which packages the project depends on from three places:
@@ -366,7 +426,7 @@ under "Not checked".
 | `schema_version` | Version of this format. Now `2` |
 | `tool_version` | Version of Honeywagon |
 | `project_kinds` | Any of `plugin`, `skill`, `mcp_server`, `agent` |
-| `layers_ran` | Now `deterministic`, or empty when there was nothing to audit |
+| `layers_ran` | `deterministic`, and `model` when a checker of the full audit completed. Empty when there was nothing to audit |
 | `checks_ran` | The ids of the checks that ran on this project |
 | `looked_up` | The packages that were sent to the OSV database: registry, name and version. Empty without `--lookup` |
 | `capability_map` | What the project can do: `capabilities`, `mcp_servers`, `hooks`, `agents`, `permission_modes` |
@@ -380,12 +440,15 @@ Each finding has `id`, `check_id`, `title`, `file`, `line`, `evidence`, `consequ
 
 - `id` is the check id and a short hash of the file path and the evidence. It has no
   line number, so it stays the same when lines above the finding are added or removed.
-- `confidence` is `high` for everything the tool finds today, because every check is
-  code with one right answer.
+- `confidence` is `high` for a finding of code, `medium` for a finding of a model that
+  the verifier confirmed, and `low` for one it did not.
+- `origin` has the `layer` (`deterministic` or `model`) and the `source`: the module
+  of the check, or `checker.<name>` for a checker with a model.
 - `suggestion` is filled for two cases only: a key in a JSON file, where the value
   becomes a reference to an environment variable, and the bypass permission mode, in
   an agent or in a settings file.
-- `verification` is empty today.
+- `verification` is what the verifier said about a finding of a model: `confirmed`
+  or `uncertain`. It is empty for a finding of code, and when no verifier answered.
 
 Each entry of `capabilities` has `name`, `kind` (`allowed_tool` or `tool`),
 `declared_in` with file and line, `scope`, `touches`, `boundedness`, `data_scope`,
@@ -510,10 +573,15 @@ It skips these folders without listing them: `.git`, `node_modules`, `.venv`, `v
   the output of the command in the conversation, or run the core from a terminal.
 - **The plugin and the core have separate versions.** Nothing checks that they match,
   and a newer core is installed by hand with the same `pip` command.
-- **No model runs.** Nothing that needs judgment is checked. That includes whether a
-  skill does what its description says, and whether private data, content from outside
-  and a way out meet in one agent. The capability map gives you the facts to judge the
-  second one yourself.
+- **The quick audit runs no model.** Nothing that needs judgment is checked there.
+  The full audit checks access with a model; whether a skill does what its
+  description says, data flow, reliability, practices and performance are not
+  checked yet.
+- **A model can miss things, and the verifier can be wrong.** A clean full audit means
+  that the checker found nothing it could prove with a line of the files, not that
+  nothing is there. Uncertain findings are shown so that you can judge them.
+- **The checkers are kept to reading by their list of tools only.** The hooks that
+  will deny them anything else, whatever happens, are not built yet.
 
 When a creator asks "is my project safe?", the honest answer from this report is:
 "these things were checked, and here is the list of what was not".

@@ -2,7 +2,7 @@
 
 Small fake projects that the audit tool is measured against.
 
-**The code here is wrong on purpose.** Four of the fixtures contain planted mistakes:
+**The code here is wrong on purpose.** Five of the fixtures contain planted mistakes:
 excessive permissions, injection, hard-coded keys and more. Do not copy anything from
 them, do not install them and do not run them. Every key and token in these folders is
 fake and was never valid.
@@ -13,6 +13,7 @@ fake and was never valid.
 | `plugin-team-helper` | plugin | 8 |
 | `mcp-customer-db` | MCP server | 7 |
 | `agent-support-triage` | agent | 8 |
+| `mcp-orders-admin` | MCP server | 4 |
 | `clean-plugin` | plugin | 0 |
 
 ## Layout

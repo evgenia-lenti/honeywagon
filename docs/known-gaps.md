@@ -32,7 +32,8 @@ change that finds it.
 | Hooks are read only from `hooks.json` and settings files | A hook written in the frontmatter of a skill | Not planned | Read the `hooks` key of the frontmatter |
 | Any-shell permission is checked only in `allowed-tools` of a `SKILL.md` | `Bash` in `permissions.allow` of a settings file, or in `allowed_tools` of an agent | Not planned | Feed these into `perm-broad-bash`, with a fixture |
 | A plugin without a manifest is recognised as a skill, or not at all | A folder with `skills/` and `hooks/` and no `.claude-plugin/plugin.json` | Not planned | Detect the standard plugin layout |
-| Symbolic links that point outside the project are refused, but no test proves it | — | Yes: security fixtures in step 5 | The symlink fixture of step 5 |
+| The subagents of a plugin are not read | The `tools` of `agents/*.md` are not in the capability map, so a subagent that may run any command is not seen | Not planned | Read the frontmatter of `agents/*.md` into the capability map, and feed its tools into `perm-broad-bash` |
+| Symbolic links that point outside the project are refused, but no test proves it on Windows | The unit test needs the right to make links, so it is skipped there | Yes: security fixtures in step 5 | The symlink fixture of step 5b |
 
 ## Checks
 
@@ -44,9 +45,7 @@ change that finds it.
 | `inject-deserialization` is reported only for the input of a tool | `pickle.loads` on what a network call returned, or on a file that someone else wrote | Not planned | Needs to know which data is untrusted, which is judgment |
 | `net-tls-off` knows two forms | `ssl.CERT_NONE`, `check_hostname = False`, `aiohttp` with `ssl=False` | Not planned | Add each form with a test |
 | Whether a remote MCP server asks who is calling cannot be told from `.mcp.json` | A server that anyone on the internet can call. It is listed under "not checked" | Yes: the catalogue lists a server reachable without authentication | Not from the repository. A question to whoever runs the server |
-| A server that the project itself runs and opens to the network is not examined | An MCP server in Python that listens on every network interface with no authentication | Yes: the same catalogue entry | Read how the server is started and whether authentication is set up in the MCP SDK, with a fixture |
 | A key in a header is found only in headers with a known name | A key in a header called `X-Team-Secret`, or inside the address of the server | Not planned | A longer list of names, measured on the clean fixture |
-| A new check has no room in the fixtures | Two fixtures hold eight planted mistakes, the most that the test allows | The plan asks for small fixtures | A sixth fixture |
 | Keys are recognised by the shape of known providers | A password, or the key of a service that is not in `secret_patterns.toml`. The exception is a key in a header of an MCP server, which is found by its place | Not planned | A rule for names such as `PASSWORD` and `TOKEN`, measured on the clean fixture for false findings |
 | A file is read or not by the ending of its name, and only `.env` is known by its whole name | A key in `.env.local` or `.env.production`. The file is listed under "not checked" as a kind of file that is not read | Not planned | Read every file whose name starts with `.env`, with a fixture |
 | `perm-bypass-in-settings` has unit tests but no fixture. It is listed as the one exception in `tests/test_fixture_evaluation.py` | — | The rule in `CLAUDE.md` asks for a fixture | Plant it in a fixture and remove the exception |
@@ -84,8 +83,19 @@ change that finds it.
 | The core is installed apart from the plugin, by hand | A creator without a terminal needs a developer for the first install | Decided for the first version: nothing is downloaded without the user knowing | A plugin that sets the core up itself, after asking |
 | Nothing checks that the plugin and the core are the same version | A new plugin with an old core that does not know `--format markdown` | Not planned | The launcher compares the two versions and says which one to update |
 | `/honeywagon:audit` audits the project that is open | Another folder needs a different command, and Claude Code asks for permission to run it | Not planned | An argument for the folder |
-| The plugin was not checked with `claude plugin validate` | A field that Claude Code rejects is found only when the plugin is installed | Not planned | Run it where the `claude` command is installed, and in CI |
+| `claude plugin validate` is run by hand, not by the tests | A field that Claude Code rejects is found only when someone runs it. It passes today, with two warnings: claude.ai refuses a plugin with a `bin/` folder, and there is no icon | Not planned | Run it in CI, where the `claude` command is installed |
+| The audit needs the Bash tool of Claude Code | On Windows without Git for Windows the skill stops and says so. Its commands are written for a POSIX shell, and only the Bash rules are allowed in advance | Not planned | Commands and rules for PowerShell as well |
 | The launcher looks for the core in three places | A core installed in a virtual environment that is not active is not found | Not planned | A setting of the plugin that names the Python to use |
+
+## The full audit
+
+| Gap | Example of what is missed | In the design? | What closes it |
+| --- | --- | --- | --- |
+| The verdict of the verifier is carried by the model session | Code checks every finding against the files, but cannot check that the session passed on what the verifier said unchanged | Not planned | A local MCP server, where the verifier reports to code directly. Out of the first version |
+| The full audit does not look up dependencies | A full report lists the dependencies as not looked up | Decided in step 5a: a command that may run without asking must not send anything | Run `/honeywagon:audit lookup` as well |
+| The checker's own reason is not shown | Every finding of one check reads the same consequence. What the checker saw in this project is lost | The design has a writer that words each finding. Out of the first version | The writer |
+| The findings of a model do not reach the risk map | A server without authentication found by the checker does not move its part to "Look first" | Yes: the TDD lists authentication as a signal of the risk map | Build the risk map after the checkers |
+| The checkers are not measured | Whether a prompt finds the planted mistakes is judged by eye, on a few runs | Model-based measurements are out of the first version | The runner with the Agent SDK |
 
 ## Waiting for a later step
 
@@ -93,8 +103,9 @@ These are decided and have a place. They are listed so that the list is complete
 
 | What | When |
 | --- | --- |
-| Everything that needs judgment, including the dangerous combination of capabilities | Step 5 |
-| Fixtures that attack the tool itself | Step 5 |
+| Data flow, intent versus implementation, reliability, practices, performance: the other five checkers | Steps 5c to 5f |
+| Hooks that deny the checkers anything but reading inside the project, whatever the model does | Step 5b |
+| Fixtures that attack the tool itself | Step 5b |
 | Trials on real projects | Step 5, on the author's own projects, kept outside this repository |
 | A way to run the audit on GitHub | Step 6 |
 | Report text in a second language, and an option to choose it | Not scheduled. The structure is ready |

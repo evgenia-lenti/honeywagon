@@ -59,13 +59,31 @@ permission before it runs the command.
 
 To ask for the lookup from the start, type `/honeywagon:audit lookup`.
 
+### The full audit
+
+```
+/honeywagon:audit full
+```
+
+This also runs a checker that uses a model, for problems of access: who can use the
+project and what it is allowed to reach. A second model then tries to prove each of
+its findings wrong. The program checks that each finding points to a real line of
+your files, and decides how serious it is and the verdict. It costs more than the
+quick audit, on your Claude subscription, and it asks you nothing on the way.
+
+The findings reach the program through a file in `.honeywagon/runs` in your home
+folder, which the program deletes as soon as it has read it. The full audit needs the
+Bash tool of Claude Code; on Windows that comes with Git for Windows. It does not
+look dependencies up: use `/honeywagon:audit lookup` for that.
+
 ## What it does not do
 
 - It does not change your files. A finding can come with a "Suggested change". Asking
   Claude to apply it is a separate request of yours.
-- It does not judge. Today it runs only the checks that have one right answer. Whether
-  a skill does what its description says, for example, is not checked yet. The report
-  says so under "Not checked".
+- It judges only access so far. The quick audit runs only the checks that have one
+  right answer. The full audit adds the access checker; whether a skill does what its
+  description says, for example, is not checked yet. The report says so under "Not
+  checked".
 - It does not approve anything. "No reason found not to use" means that nothing was
   found in what was checked.
 

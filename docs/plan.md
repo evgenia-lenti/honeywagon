@@ -47,7 +47,7 @@ From here on the tool is in use. Everything that follows makes it deeper.
 
 1. Write the first checker as a subagent of the plugin: the access checker, with only `Read`, `Grep` and `Glob` as tools.
 2. In its prompt put explicit criteria, two or three examples, and the common rules: verify before you report, fewer and certain, one finding in one line with file and line.
-3. Ask it to return the findings as JSON with the fields of the finding model.
+3. Ask it to return the findings as JSON: `check_id`, `file`, `line`, `evidence` and a one-line justification. Severity and confidence come from code.
 4. Add to the core the command `audit validate`, which checks that the file, the line and the evidence of each finding really exist.
 5. Write the verifier as a separate subagent, which takes a finding without the checker's reasoning and tries to refute it.
 6. Add the plugin hooks that deny the checkers anything beyond reading inside the project folder.
@@ -265,7 +265,7 @@ At the end you have a coordinator that distributes the work to specialised check
 4. **Pass the context explicitly.** Each subagent gets in its prompt the capability map, the list of files and the deterministic findings. It sees nothing that you did not give it.
 5. **Parallel execution.** The coordinator starts all the checkers in the same response, not one per turn.
 6. **Failure handling.** If a checker fails, it returns what it tried and what it managed to find. The coordinator continues with the rest and the report says "check X did not complete".
-7. **The verifier stays last** and runs on all the findings together.
+7. **The verifier stays last,** one per finding, all of them started together.
 
 ### Why this way
 

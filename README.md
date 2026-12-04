@@ -16,8 +16,9 @@ Under construction: step 4 of 7 is done. The deterministic core is ready, and a 
 it from inside Claude Code with `/honeywagon:audit`. The audit lists
 what a project can do (its tools, MCP servers, hooks and agents, and which tables each
 tool reaches), points to the parts that deserve attention first, runs nineteen checks
-written in code, and gives a report with a proposed verdict. Nothing that needs
-judgment is checked yet, and the report says so under "not checked".
+written in code, and gives a report with a proposed verdict. Step 5 is under way:
+`/honeywagon:audit full` adds checkers that use a model, and the first of six, for
+access, is built. What is not checked yet, the report says under "not checked".
 
 ## Use it in Claude Code
 
@@ -102,8 +103,10 @@ per kind of project:
 .venv\Scripts\python evaluate.py --layer deterministic
 ```
 
-Today it finds all 22 planted mistakes that code can find, with no false finding. The
-other 6 need judgment and wait for the checkers that use a model.
+Today it finds all 23 planted mistakes that code can find, with no false finding. The
+other 9 need judgment. The checkers that use a model run inside Claude Code, so they
+are tried by hand with `/honeywagon:audit full`; their findings, saved as JSON, can be
+compared with `evaluate.py --results <folder>`.
 
 ## Documentation
 

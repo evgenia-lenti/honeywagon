@@ -76,6 +76,15 @@ Step 3 is built in five parts, each with its own plan, branch and review:
   remote MCP server that is reached without encryption or has a key written in its
   header.
 
+Step 5 is built in six parts, each with its own plan, branch and review:
+
+- 5a: model checks as data, `audit validate`, `audit finalize`, the access checker,
+  the verifier, and the `full` path of the skill.
+- 5b: plugin hooks that keep the checkers to reading inside the project, and the
+  fixtures that attack the tool.
+- 5c to 5f: the other checkers, in the order below, each with its fixture. 5f adds
+  practices and performance together, with the "Observations" section.
+
 ### The six checkers (step 5), in the order they are added
 
 1. Access: tool permissions, data scope, bounded or free-form tools,
@@ -97,8 +106,11 @@ Findings from checkers 5 and 6 are capped at `warning` and shown in a separate
 ### Simplifications in the first version
 
 - No MCP server. Each checker returns its findings as JSON to the main session.
-  The skill passes them through `audit validate` (file, line and evidence must
-  really exist) and then `audit finalize` (classify, verdict, report).
+  The skill writes them to a file in `~/.honeywagon/runs/` and passes it to
+  `audit validate` (file, line and evidence must really exist) and then
+  `audit finalize` (check again, classify, verdict, report). The core deletes the
+  file once read. A shell command that carries JSON is held for approval by Claude
+  Code, which is why a file is used.
 - No history. The report appears in the conversation only.
 - The dynamic tester uses no model, so no credential ever enters the sandbox.
 
