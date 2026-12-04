@@ -4,15 +4,15 @@ Oct 3, 2026 · @Evgenia
 
 ## Summary
 
-An open-source tool that checks skills, plugins, MCP servers and agents built with Claude, and shows in plain language what they can do and what they risk. It is aimed at teams where non-programmers build such artifacts with AI and the developers help them see what they risk.
+An open-source tool that checks skills, plugins, MCP servers and agents built with Claude, and shows in plain language what they can do and what they risk. It is aimed at non-programmers who build such artifacts with AI, and at the developers who help them see what they risk. It is given to anyone who wants it.
 
-The tool runs on demand, with one command inside Claude Code or the IDE, and from the command line. Findings are classified automatically and shown in the conversation, with a proposed change where the fix is simple.
+The tool runs when someone asks for it: with one command inside Claude Code or the IDE, from the command line, or as a GitHub Action that the owner of a repository adds to it. Findings are classified automatically and shown in the conversation, with a proposed change where the fix is simple.
 
 Related documents: the design ("Audit tool for vibe coded skills, agents and MCP servers"), the "Implementation plan" and the TDD.
 
 ## Problem and opportunity
 
-Colleagues who are not developers use Claude to build skills, agents and MCP servers that are used by others. They do not know exactly what they built: which permissions they granted, where the data goes, whether what they describe is what is executed.
+People who are not developers use Claude to build skills, agents and MCP servers that are used by others. They do not know exactly what they built: which permissions they granted, where the data goes, whether what they describe is what is executed.
 
 Today the check is done by developers by hand, after the artifact has already been built, and often after it has already been used.
 
@@ -30,9 +30,9 @@ The market research was brief, so the gap is an estimate and not a certainty.
 
 | User | Who they are | What they need |
 | --- | --- | --- |
-| Creator | A colleague with no programming knowledge, who builds with Claude and is responsible for whatever they put into production | To understand what they built and what it risks, and to fix the simple things themselves |
+| Creator | Someone with no programming knowledge, who builds with Claude and is responsible for whatever they put into production | To understand what they built and what it risks, and to fix the simple things themselves |
 | Developer | Reads the reports and warns the creator about anything that is dangerous. Does not approve and does not block | To see exactly where each problem is and why, with evidence, and a proposed verdict |
-| External user | Anyone who downloads the open tool | To run it locally without accounts and without sending data anywhere |
+| External user | Anyone who downloads the open tool, or adds its GitHub Action to their repository | To run it without accounts and without sending data anywhere they did not choose |
 
 The decision and the responsibility belong to the creator. The tool proposes and gives reasons, and the developer warns.
 
@@ -42,7 +42,7 @@ The decision and the responsibility belong to the creator. The tool proposes and
 
 - **Visibility.** Every artifact has a capability map that a non-programmer can also understand.
 - **Reliable findings.** Every finding has evidence in a file and line. Few and certain findings are preferred over many and uncertain ones.
-- **Checking without effort.** The audit runs with one command inside Claude Code, whenever someone asks for it.
+- **Checking without effort.** The audit runs with one command inside Claude Code, or on GitHub once the owner of a repository adds the Action.
 - **Learning from use.** The developers' corrections improve the checks.
 - **Portfolio.** A public agentic project with measurable results.
 
@@ -58,7 +58,7 @@ The decision and the responsibility belong to the creator. The tool proposes and
 
 ### The creator checks their project
 
-1. The colleague has built a skill with Claude. They type `/honeywagon:audit` inside Claude Code.
+1. The creator has built a skill with Claude. They type `/honeywagon:audit` inside Claude Code.
 2. Within seconds they see in the conversation what their skill can do and what it risks, with the findings in plain language.
 3. For the simple fixes they see the proposed change and ask Claude to apply it.
 4. They run `/honeywagon:audit` again and see what was closed.
@@ -66,22 +66,22 @@ The decision and the responsibility belong to the creator. The tool proposes and
 
 ### The developer warns
 
-1. They have read access to the colleagues' repos. They open one of them and run `/honeywagon:audit full`.
+1. The creator gives them access to the repository. They open it and run `/honeywagon:audit full`, or read the report of the GitHub Action.
 2. They read the proposed verdict and the findings, starting from the risk map.
 3. If a finding is wrong, they say so in the conversation and it is recorded.
 4. They point out the serious findings to the creator, and help with the complex fixes when asked. The decision stays with the creator.
 
 ### The developer improves the tool
 
-The history of their own runs covers all the projects. From it they produce statistics per check and per repo, and see which checks need fixing and which creator needs training in which area.
+The history of their own runs, on their own projects, is the source. From it they produce statistics per check and per repo, and see which checks need fixing. The tool collects nothing from other users.
 
 ### The external user
 
-They install the plugin or the command, and run the audit on their own computer. Without a subscription or API key only the deterministic layer runs.
+They install the plugin or the command, and run the audit on their own computer. Or they add the GitHub Action to their repository and read the report there. Without a subscription or API key only the deterministic layer runs.
 
 ## Functional requirements
 
-The priorities: P0 is necessary for the first useful version, P1 for use at work, P2 comes later.
+The priorities: P0 is necessary for the first useful version, P1 for everyday use, P2 comes later.
 
 ### Input and detection
 
@@ -228,12 +228,13 @@ The first version must be simple and be finished quickly. Whatever is left out i
 | --- | --- |
 | Core in Python | Project type detection, capability map, code-based checks, known vulnerabilities of dependencies on request, simple risk map, classification and proposed verdict |
 | Plugin for Claude Code | `/honeywagon:audit` for a quick check and `/honeywagon:audit full` for a full one, with the report in the conversation |
+| GitHub Action | The audit on the repository the Action is added to. It reports and never fails a build because of a finding |
 | Six checkers as subagents | Access, data flow, intent versus implementation, reliability with suggestions for tests (ZOMBIES), practices, performance and scaling |
 | Verifier | Independent subagent per finding |
 | Protection of the checker | Read-only tools and plugin hooks |
 | Intent from existing documents | The checker reads the workshop notes and the descriptions that already exist in the repo |
 | Dynamic tester | For MCP servers and for scripts that accompany skills, in a sandbox with decoys. Without a model and without any credential inside the sandbox |
-| Fixtures and comparison | Synthetic and real fixtures, with measurement of the deterministic layer |
+| Fixtures and comparison | Synthetic fixtures, with measurement of the deterministic layer. Trials on the author's own projects, kept outside the public repository and judged by hand |
 
 ### Later
 
@@ -268,12 +269,12 @@ Without model-based measurements, the checkers that rely on judgment (practices,
 | Changes in the Claude formats and in the SDKs | Pinned versions that are supported, tests on the fixtures |
 | The local history contains a list of open weaknesses | It stays on the computer of whoever ran the audit, outside the project. Secrets are never written |
 
-Running on demand adds one risk: the tool helps only if someone runs it. That is why the developers run it too, on the repos where they have read access, so that the check does not depend only on the creator's initiative.
+Running only when asked adds one risk: the tool helps only if someone runs it. That is why the GitHub Action exists: once the owner adds it, the audit runs without anyone remembering to type a command.
 
 ### Open questions
 
-- [ ] In which language are the reports for the colleagues written, Greek or English?
+- [x] In which language are the reports written? Decided: English. A second language is a second text file with the same keys.
 - [ ] What does the tool do when a repo has no document describing what they want to build?
 - [ ] Does the rule "if it is small we write it, a substantial integration we take ready-made" need a more specific threshold?
-- [ ] How is the plugin distributed to the colleagues and how is it updated when a new version comes out?
-- [ ] If the colleagues start working with pull requests, is it worth adding a check there too?
+- [ ] How is the plugin updated when a new version comes out?
+- [ ] GitHub Action, decided in step 6: when it runs, where the report appears, whether the full audit runs there with the owner's own key, and how it is published.

@@ -6,7 +6,7 @@ Oct 3, 2026 · @Evgenia
 
 The tool shows someone who does not read code what they have actually built and what they are risking. The goal is visibility, not fixing.
 
-- **Who builds:** colleagues who are not developers and write with Claude.
+- **Who builds:** people who are not developers and write with Claude. The tool is open source and given to anyone who wants it.
 - **What they build:** skills, agents, MCP servers and the settings around them.
 - **The problem now:** they do not know what these do. Who will fix the findings is out of scope for now.
 - **Who reads the report:** the creator, the person who decides whether it will be used, and the developers.
@@ -126,13 +126,16 @@ Every finding carries all the levels together, so that the views do not disagree
 
 ### Delivery
 
-The tool runs on demand, whenever someone asks for it. It does not run automatically on pull requests, because colleagues do not necessarily work that way.
+The tool runs whenever someone asks for it: by typing a command, or by adding the GitHub Action to their own repository, which then runs it on that repository. It is given to anyone who wants it, so it meets people where their projects already live: in Claude Code, and on GitHub.
 
 | Way | Who | What runs |
 | --- | --- | --- |
 | `/honeywagon:audit` in Claude Code or in the IDE | Creators and developers | The deterministic layer, in seconds |
 | `/honeywagon:audit full` in Claude Code or in the IDE | Creators and developers | The checkers with the model as well, on the user's Claude subscription |
 | Command-line command | Developers | The deterministic layer, and the measurements on the fixtures |
+| GitHub Action, added by the owner of a repository | Creators and developers | The deterministic layer. Whether the full audit runs there too is decided in step 6 |
+
+On GitHub too the tool only reports. The Action does not fail a build and does not block a merge because of a finding.
 
 The core is a Python program, independent of Claude Code. The plugin is a layer around it, so that execution with LangGraph or Google ADK can also be added later.
 
@@ -263,7 +266,7 @@ They complement the catalogue above. Each checkpoint becomes one or more checks 
 What changes in the design:
 
 - **The capability map gains two new fields per tool.** The data scope (database, tables, columns, read or write) and the kind of tool: bounded, with parameters, or free-form.
-- **Intent from the existing documents.** The repos already have documents that describe what they want to build, such as workshop notes. The tool reads them and compares them with what it finds, so that the "are all of them needed?" of checkpoint 9 can be answered. No extra file is asked of the colleagues.
+- **Intent from the existing documents.** The repos already have documents that describe what they want to build, such as workshop notes. The tool reads them and compares them with what it finds, so that the "are all of them needed?" of checkpoint 9 can be answered. No extra file is asked of the creator.
 - **Whatever is not visible in the repo is reported explicitly.** The permissions of the database account and the environment where the tests run are often defined outside the repo. There the tool writes "cannot be verified from the repo" and puts the question to the developer.
 - **Checkpoint 8 also has an opposite side.** A ready-made community tool is preferred over our own, but only if it has been checked and has a pinned version. The catalogue already treats installing a third-party MCP server without checking as a mistake.
 - **Performance, scaling and good practices are checked only in the agentic code,** in line with the scope.
@@ -312,7 +315,7 @@ The first two are the most open field. The rest already exist in some form and a
 
 The proposal is to start from the deterministic layer, because it gives the capability map without an LLM and without false positives.
 
-1. Collecting 3 to 5 real projects of colleagues as test fixtures.
+1. Trying the tool on 3 to 5 real projects of the author. They stay outside this repository, which is public, and the results are judged by hand.
 2. A parser for the configuration files and generation of the capability map.
 3. Integration of one existing scanner as the first layer. Measured and left out, see "Measurement and decision".
 4. 10 to 15 high-confidence checks from the catalogue of mistakes.
@@ -323,7 +326,7 @@ The proposal is to start from the deterministic layer, because it gives the capa
 
 | Question | Decision | What it means for the tool |
 | --- | --- | --- |
-| Where they build them | Wherever they build them, everything goes into a repo: plugin, standalone skill or code. Every project has its own repo | One input, the repo, and one report per repo. The tool first recognises what it contains (plugin, skill, code) and chooses checks. It runs on demand inside Claude Code |
+| Where they build them | Wherever they build them, everything goes into a repo: plugin, standalone skill or code. Every project has its own repo | One input, the repo, and one report per repo. The tool first recognises what it contains (plugin, skill, code) and chooses checks. It runs when asked, inside Claude Code or as a GitHub Action |
 | Who gives the verdict | The creator, who is also responsible for whatever they put into production. The developer reads the report and warns them | The tool proposes a verdict with reasoning, it does not block on its own |
 | Which mistakes appear in practice | It will show in the trials, the catalogue is enriched along the way | The checks are defined as data with their own ID, so that they can be added without a code change |
 | In which language the report is written | English for now. Every text that the creator reads is in one file per language, outside the code | A second language is a second file with the same keys, with no code change |

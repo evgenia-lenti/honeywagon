@@ -95,6 +95,7 @@ These are decided and have a place. They are listed so that the list is complete
 | --- | --- |
 | Everything that needs judgment, including the dangerous combination of capabilities | Step 5 |
 | Fixtures that attack the tool itself | Step 5 |
-| Real fixtures, with their creator's permission | When one is available |
+| Trials on real projects | Step 5, on the author's own projects, kept outside this repository |
+| A way to run the audit on GitHub | Step 6 |
 | Report text in a second language, and an option to choose it | Not scheduled. The structure is ready |
 | Whether Bandit is used as an auxiliary scanner, as `design.md` mentions | Not decided |

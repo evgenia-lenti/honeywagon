@@ -23,6 +23,7 @@ The document describes the full design. The first version implements part of it,
 | Plugin with `/honeywagon:audit` and `/honeywagon:audit full` | Local history, statistics, run-to-run comparison |
 | Six checkers and a verifier, as subagents | Local MCP server |
 | Plugin hooks | Full WARM (from WARM only the known vulnerabilities are included) |
+| GitHub Action on the repository it is added to | |
 | Dynamic tester for MCP servers and scripts | Dynamic testing of skills and agents |
 | Fixtures and measurement of the deterministic layer | Checking and running with LangGraph and Google ADK |
 
@@ -68,7 +69,7 @@ The principle behind the split: whatever has one right answer is done by code, w
 
 ### Three layers
 
-The tool runs on demand, mainly inside Claude Code. So that it is not tied to it, it is split into three layers:
+The tool runs when someone asks for it, inside Claude Code, from the command line, or as a GitHub Action. So that it is not tied to it, it is split into three layers:
 
 | Layer | What it contains | Depends on a framework |
 | --- | --- | --- |
@@ -683,7 +684,7 @@ Decisions about how the tool is used:
 
 | Decision | Why | What was rejected |
 | --- | --- | --- |
-| Running on demand inside Claude Code | The colleagues already work there. The tool helps, it is not imposed | Automatic checking without anyone asking for it |
+| Running when asked, inside Claude Code or as a GitHub Action | The tool is given to anyone who wants it. Creators already work in Claude Code, and their projects already live on GitHub. The owner of a repository chooses to add the Action. The tool helps, it is not imposed | A check that blocks a merge or fails a build because of a finding |
 | The model runs inside the user's session | Everyone has a Claude subscription. No API key is needed on every computer | Separate API calls from the plugin |
 | Second runner with the Agent SDK | The measurements on the fixtures must run without a human | Measurements by hand inside Claude Code |
 | The core's tools through an MCP server | The same tools work in every runner, and in other frameworks later | Check logic written inside the plugin's files |

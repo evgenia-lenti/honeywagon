@@ -3,7 +3,9 @@
 Honeywagon is an on-demand audit tool for agentic AI artifacts built with Claude: skills, plugins,
 MCP servers and Python agents. It shows, in plain language, what an artifact can do
 and what it risks. The intended users are non-programmers who build these artifacts
-with AI, and the developers who advise them.
+with AI, and the developers who advise them. It is open source and given to anyone
+who wants it: they run it in Claude Code, from the command line, or on their own
+GitHub repository.
 
 The tool is advisory. It never blocks, never approves, and never modifies the
 project it audits. The creator of a project decides and is responsible for what
@@ -33,11 +35,11 @@ step, and the documents win for technical detail.
 
 ## Current step
 
-**Step 5 of 6: `/honeywagon:audit full` with six checker subagents and a verifier.**
+**Step 5 of 7: `/honeywagon:audit full` with six checker subagents and a verifier.**
 
 Update this line when a step is finished and reviewed.
 
-## First version: the six steps
+## First version: the seven steps
 
 1. Repo, Python environment, `CLAUDE.md`.
 2. Three or four fixtures with planted mistakes, an `expected.json` for each, a
@@ -47,9 +49,16 @@ Update this line when a step is finished and reviewed.
    proposed verdict.
 4. Claude Code plugin with `/honeywagon:audit`, reporting in the conversation.
 5. `/honeywagon:audit full`: six checker subagents and a verifier subagent, with plugin hooks.
-6. Dynamic tester for MCP servers and scripts, in Docker, without a model.
+6. GitHub Action, so that anyone can run the audit on their own repository.
+7. Dynamic tester for MCP servers and scripts, in Docker, without a model.
 
-The tool is already useful after step 4. Steps 5 and 6 make it deeper.
+The tool is already useful after step 4. Steps 5 and 7 make it deeper, and step 6
+makes it reach people who do not use Claude Code.
+
+Step 5 is built so that it can later run without a person present: no question to
+the user in the middle of a run, hooks that hold in a headless run, and output in
+JSON. Step 6 decides whether the full audit runs on GitHub; step 5 must not rule
+it out.
 
 Step 3 is built in five parts, each with its own plan, branch and review:
 
@@ -103,7 +112,7 @@ Do not build these, and do not add scaffolding for them, unless asked:
 - Full WARM dependency check (only known vulnerabilities are in scope).
 - Dynamic testing of whole skills and agents with a model.
 - LangGraph or Google ADK, as audit targets or as runners.
-- GitHub Action, pull request comments, RAG, fix examples per check.
+- RAG, fix examples per check.
 - Any audit of general application code.
 
 ## Rules that must always hold

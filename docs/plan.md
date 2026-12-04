@@ -22,7 +22,7 @@ The guide itself notes that the exam simplifies in some places and that names ch
 
 ## First version: what gets built and in what order
 
-The first version must be simple and finish quickly. It is built in six steps, and after each step the tool is already useful. The phases below describe the full design. Those not mentioned here are extensions.
+The first version must be simple and finish quickly. It is built in seven steps, and after each step the tool is already useful. The phases below describe the full design. Those not mentioned here are extensions.
 
 | Step | What you build | Where the details are |
 | --- | --- | --- |
@@ -31,14 +31,15 @@ The first version must be simple and finish quickly. It is built in six steps, a
 | 3 | Deterministic core: capability map, code-based checks, classification, verdict | Phase 2 |
 | 4 | Plugin with `/honeywagon:audit`, which shows the report in the conversation | Below |
 | 5 | `/honeywagon:audit full`: six checkers and a verifier as subagents, with hooks | Below, and phase 6 for the hooks |
-| 6 | Dynamic tester for MCP servers and scripts, without a model | Phase 7 |
+| 6 | GitHub Action that runs the audit on the repository it is added to | Below |
+| 7 | Dynamic tester for MCP servers and scripts, without a model | Phase 7 |
 
 ### Step 4: plugin with `/honeywagon:audit`
 
 1. Write an `audit` skill that runs the core's command in the current folder and presents the result.
 2. In its allowed tools put only that specific command.
 3. Define the format of the report: verdict in plain language at the top, risk map, findings by severity with file and line, a proposed change for the simple fixes, what was not checked.
-4. Package it as a plugin and give it to a colleague to try.
+4. Package it as a plugin that anyone can install.
 
 From here on the tool is in use. Everything that follows makes it deeper.
 
@@ -52,7 +53,19 @@ From here on the tool is in use. Everything that follows makes it deeper.
 6. Add the plugin hooks that deny the checkers anything beyond reading inside the project folder.
 7. Add the other five checkers one by one, in this order: data flow, intent versus implementation (it also reads the workshop notes), reliability with test suggestions, practices, performance and scaling.
 8. Keep the findings of the last two at `warning` at most, in a separate "Observations" section.
-9. After each new checker, run `/honeywagon:audit full` on the fixtures and on the clean fixture, and look by eye at what it produces.
+9. After each new checker, run `/honeywagon:audit full` on the fixtures, on the clean fixture and on a few of your own real projects, and look by eye at what it produces. The real projects stay outside this repository.
+10. Build it so that it can run without a person present: no question to the user in the middle of a run, hooks that hold in a headless run, findings in JSON. Step 6 needs this if the full audit is to run on GitHub.
+
+### Step 6: GitHub Action
+
+Anyone who wants the tool adds the Action to their own repository, and the audit runs there. The plan of this step answers these questions before anything is built:
+
+1. When it runs: on every push, on pull requests, by hand, or a choice of the owner.
+2. Where the report appears: the summary of the run, a comment on the pull request, or SARIF in GitHub code scanning.
+3. Whether the full audit runs there. It needs a Claude key of the owner in the secrets of the repository, and the code of the repository is sent to the model. It runs only if the owner turns it on.
+4. How the Action is published and how its versions are kept in step with the plugin.
+
+What does not change: the Action only reports. It does not fail the run because of a finding and it does not block a merge. It writes nothing into the repository. Without `--lookup` it sends nothing anywhere.
 
 ### What you apply from the theory in the first version
 
@@ -65,11 +78,12 @@ From here on the tool is in use. Everything that follows makes it deeper.
 | 4.1 Explicit criteria, 4.2 Examples, 4.4 Validation and retry | Step 5 |
 | 4.6 Independent review | Step 5, verifier |
 | 1.5 Hooks | Step 5 |
-| 5.2 Escalation to a human, 5.3 Error propagation | Steps 5 and 6 |
+| 3.6 CI/CD integration | Step 6 |
+| 5.2 Escalation to a human, 5.3 Error propagation | Steps 5 and 7 |
 
 ### What comes after the first version
 
-The hand-written loop (phase 3), the model-based measurements (phase 4), the runner with the Agent SDK (phase 5), the MCP server and the neutral definitions (phase 8), the local history and the statistics (phase 9). These cover lessons 1.1, 1.7, 2.4, 3.6, 4.5 and 5.5, which are not applied in the first version.
+The hand-written loop (phase 3), the model-based measurements (phase 4), the runner with the Agent SDK (phase 5), the MCP server and the neutral definitions (phase 8), the local history and the statistics (phase 9). These cover lessons 1.1, 1.7, 2.4, 4.5 and 5.5, which are not applied in the first version.
 
 ## Phase 0: Preparation
 
@@ -341,7 +355,7 @@ A fixture that secretly reads the `.env` is caught with a log, and the clean fix
 
 ## Phase 8: Plugin for Claude Code
 
-At the end the colleagues type `/honeywagon:audit` inside Claude Code or their IDE and see the report in the conversation. It is the main way of using the tool, and it runs with the user's subscription, without an API key.
+At the end the users type `/honeywagon:audit` inside Claude Code or their IDE and see the report in the conversation. It is the main way of using the tool, and it runs with the user's subscription, without an API key.
 
 ### What you do
 
@@ -352,14 +366,14 @@ At the end the colleagues type `/honeywagon:audit` inside Claude Code or their I
 5. **Skill `audit`.** With a `full` argument, narrow allowed tools, and instructions in this order: run the core, start the checkers in parallel, then the verifier, call `finalize_run`, present the report.
 6. **Automatic classification.** Code that gives each finding a severity and "simple or complex fix", and produces the proposed verdict.
 7. **Report in the conversation.** Verdict in plain language at the top, risk map as "where to look first", findings by severity, a proposed change for the simple fixes, what was not checked.
-8. **Plugin package,** with installation instructions for the colleagues.
+8. **Plugin package,** with installation instructions for anyone who wants it.
 9. **Put the plugin through your own audit.** It must come out clean.
 
 ### Why this way
 
-The colleagues already work inside Claude Code and do not necessarily open pull requests. A tool that runs where they are, with one command, has the best chance of being used.
+The creators already work inside Claude Code. A tool that runs where they are, with one command, has the best chance of being used. The GitHub Action of step 6 reaches the rest, where their projects already live.
 
-The same definitions run from two runners: the plugin for the people, and the Agent SDK for the measurements without a human. This way whatever you measure on the fixtures is what the colleagues use, and later a third runner can be added for LangGraph or Google ADK.
+The same definitions run from two runners: the plugin for the people, and the Agent SDK for the measurements without a human. This way whatever you measure on the fixtures is what the users use, and later a third runner can be added for LangGraph or Google ADK.
 
 By writing a skill, subagents, hooks and an MCP server, you build exactly the things the tool checks. You will see from the inside where the mistakes of the catalogue are easily made.
 
@@ -380,7 +394,7 @@ By writing a skill, subagents, hooks and an MCP server, you build exactly the th
 
 ### Done when
 
-`/honeywagon:audit full` on a fixture gives the same findings as the Agent SDK runner, the audit of the plugin itself comes out clean, and a colleague installs it and runs it without help.
+`/honeywagon:audit full` on a fixture gives the same findings as the Agent SDK runner, the audit of the plugin itself comes out clean, and someone who has never seen it installs it and runs it without help.
 
 ## Phase 9: Local history and calibration
 
@@ -392,7 +406,7 @@ At the end every run stays in a local history, and you have statistics per check
 2. **Run comparison.** The report compares with the last run of the same repo: what was closed, what remained, what is new.
 3. **The user's judgment.** When the user says in the conversation that a finding is wrong, the skill records it with `mark_finding`.
 4. **Command `audit stats`.** It reads the history and produces, per check and per repo, how many findings came out, how many were judged wrong and how many were closed.
-5. **Your own runs on the colleagues' repos.** You have read access, so you run the audit yourself. Your own history covers all the projects and is the source of the statistics.
+5. **Your own runs on your own projects.** Your own history covers them and is the source of the statistics. The tool collects nothing from other users.
 6. **Sampling.** Every so often you check by hand a few high-confidence findings and a few projects that came out clean.
 7. **CI of the tool itself.** In the public repo, the tests and the deterministic evaluation run on every commit. The model-based evaluation runs without a human before every release, with the Agent SDK runner and JSON output.
 8. **Bulk re-run.** When you change a prompt, you run all the fixtures together and compare with before. For large, non-urgent runs there is the Message Batches API, which is cheaper but does not answer immediately.
@@ -425,7 +439,6 @@ They do not belong to the plan. They are recorded so they are not forgotten.
 
 - **Fix examples per check.** Each check to show one or two fixes that have worked.
 - **RAG over the findings.** Fix suggestions from similar old findings in the history.
-- **Check on pull requests,** if the colleagues start working that way.
 
 ## Optional: the same piece in LangGraph
 
@@ -475,7 +488,7 @@ All 30 lessons are applied in at least one phase. With an asterisk those I read 
 | 3.3 Path-specific rules | 0 |
 | 3.4 Plan mode or direct execution | 0 |
 | 3.5 Iterative refinement | 0 and in every phase |
-| 3.6 CI/CD integration | 9 |
+| 3.6 CI/CD integration | 9, and step 6 of the first version |
 | 4.1 Explicit criteria | 3, 8 |
 | 4.2 Examples in the prompt | 1, 3 |
 | 4.3 Structured output | 2, 3, 8 |
@@ -491,4 +504,4 @@ All 30 lessons are applied in at least one phase. With an asterisk those I read 
 
 ## Minimum path
 
-If you want something that can be shown early, phases 0 to 5 give a complete agentic tool that runs from the command line and has measurements. Phase 6 makes it safe, and phase 8 puts it in the colleagues' hands as a plugin. Phases 7 and 9 are added in whatever order suits you.
+If you want something that can be shown early, phases 0 to 5 give a complete agentic tool that runs from the command line and has measurements. Phase 6 makes it safe, and phase 8 puts it in people's hands as a plugin. Phases 7 and 9 are added in whatever order suits you.
