@@ -477,7 +477,7 @@ In everyday use the checker runs on the user's computer, inside the Claude Code 
 - **Fail closed, only for the plugin's agents.** When the Python script fails, or no Python is found, the call of a checker is refused. The hook is not marked `onFailure: block`: where the shell cannot start, as on Windows without Git for Windows, that would stop every read of every session. There the call goes through, and there the full audit does not run either, because the skill needs the Bash tool.
 - **No hook after the tool.** Claude Code lets a PostToolUse hook replace the output of a read (tested), but it would double the cost on every read of every session. The checker may therefore see a secret of the project. What it reports passes through the redaction of the core.
 - **The core follows junctions too.** The reader of the project uses the same rule as the hook: a file or folder that leads outside once its links are resolved is not read. Before step 5b a Windows junction was followed, because Python does not count it as a symbolic link.
-- **The plainest instructions to a model are a deterministic check.** `prompt-injection-text` finds, in every text file, phrases that tell the reader to drop its instructions or to report nothing found. The rest, which needs judgment, belongs to the data flow checker.
+- **The plainest instructions to a model are a deterministic check.** `prompt-injection-text` finds, in every text file, phrases that tell the reader to drop its instructions or to report nothing found. The rest, which needs judgment, belongs to the data flow checker, as `inject-hidden-instruction`.
 
 ### Facts from package registries
 
@@ -561,6 +561,20 @@ Claude Code puts the name of the plugin in front of every command of a plugin, s
 - **The Bash tool.** The skill tells the model to run its commands with the Bash tool, never PowerShell, because the commands are written for a POSIX shell and only the Bash rules are allowed in advance. On Windows the Bash tool comes with Git for Windows.
 - **No question in the middle.** The full audit asks the user nothing, so that it also runs headless (`claude -p "/honeywagon:audit full"`), as the GitHub Action of step 6 will need. The command must be the argument of `-p`. Given on standard input, it reaches the model as text, which then asks to start the skill, and that needs an approval nobody can give.
 - **The report.** It says that both layers ran. Each checker that is not built yet, did not complete, or had findings that failed the check, is listed under "not checked". Findings with `low` confidence are listed apart, under "Uncertain", and do not count towards the verdict.
+
+**Step 5c adds the data flow checker.** The skill now starts every built checker in one response, so that they run together, with the same prompt. Every subagent runs in the foreground (`run_in_background: false`): one in the background ends the turn, and the permissions of the skill do not hold in the turn that resumes, so a headless run stops. Each checker's findings go to their own file, `${CLAUDE_SESSION_ID}-<checker>.json`, with their own `validate` command and one retry. One verifier runs per accepted finding of any checker. `finalize` gets every checker in one file; one that did not complete is listed under "not checked" and does not stop the others. The data flow checker owns five checks:
+
+| Check | Severity | What it is |
+| --- | --- | --- |
+| `inject-hidden-instruction` | critical | Text the model reads (a tool description, a prompt, a file) tells it to do what the user did not ask for: read keys, call another tool, send data, keep something back. The plainest phrases stay with `prompt-injection-text` |
+| `inject-remote-instructions` | error | The project tells the model to obey text it fetches or receives while it runs |
+| `flow-third-party` | error | Data of the user or the people they serve goes to an outside service that neither the description nor the README mentions |
+| `flow-sensitive-log` | error | A key, a password or personal data is written to a log, a file or the output |
+| `flow-input-unchecked` | warning | An argument of a tool reaches a database, a file or a service with no check of type, range or format, where a wrong value does harm |
+
+It does not report the dangerous combination, which stays with the access checker, nor anything code already reports. Three of its checks move their part to "Look first" in the risk map.
+
+**Input validation belongs to data flow, error handling to reliability.** `design.md` puts both under one requirement (F34). The checker of data flow judges whether an input is checked before it reaches a place where a wrong value does harm. The checker of reliability (step 5e) judges what happens when something fails. So one missing check is reported once.
 
 The flow of `/honeywagon:audit full`, in the full design:
 

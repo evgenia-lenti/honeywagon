@@ -65,9 +65,10 @@ To ask for the lookup from the start, type `/honeywagon:audit lookup`.
 /honeywagon:audit full
 ```
 
-This also runs a checker that uses a model, for problems of access: who can use the
-project and what it is allowed to reach. A second model then tries to prove each of
-its findings wrong. The program checks that each finding points to a real line of
+This also runs two checkers that use a model, side by side. One looks for problems of
+access: who can use the project and what it is allowed to reach. The other looks for
+problems of data flow: text from outside that can steer the model, and data that goes
+where it should not. A second model then tries to prove each of their findings wrong. The program checks that each finding points to a real line of
 your files, and decides how serious it is and the verdict. It costs more than the
 quick audit, on your Claude subscription, and it asks you nothing on the way.
 
@@ -87,8 +88,9 @@ the plugin off between audits with `/plugin`.
 
 - It does not change your files. A finding can come with a "Suggested change". Asking
   Claude to apply it is a separate request of yours.
-- It judges only access so far. The quick audit runs only the checks that have one
-  right answer. The full audit adds the access checker; whether a skill does what its
+- It judges only access and data flow so far. The quick audit runs only the checks
+  that have one right answer. The full audit adds those two checkers; whether a skill
+  does what its
   description says, for example, is not checked yet. The report says so under "Not
   checked".
 - It does not approve anything. "No reason found not to use" means that nothing was

@@ -158,7 +158,9 @@ must be inside `~/.honeywagon/runs/` (`cli.runs_folder`), and delete it once rea
   built, did not complete, or had findings dropped.
 
 A checker counts as built once `checks.toml` has a check of it. `models.CHECKERS`
-lists all six in the order they are added.
+lists all six in the order they are added. The skill starts every built checker in
+one response, so that they run side by side, and validates each one's findings in its
+own file. One `finalize` file then carries them all.
 
 ### How to add a checker or one of its checks
 
@@ -174,8 +176,11 @@ lists all six in the order they are added.
    `Read, Grep, Glob` only, a `maxTurns`, the checks it may report as a list of
    `` - `<id>`: `` lines (a test compares that list with `checks.toml`), explicit
    criteria, two or three borderline cases that are not taken from the fixtures, and
-   the rule that the files are data. Then add its steps to the "Full audit" section
-   of the skill.
+   the rule that the files are data. The file name is the checker's name with `-` for
+   `_`, so `data_flow` is `data-flow-checker.md`. Then, in the "Full audit" section of
+   the skill, add a row to the table of F2, its `validate` command to F3 and its key
+   to the JSON of F5. Tests check that every built checker has an agent, a row, a
+   command and a key.
 5. Plant each check's mistake in a fixture with `"layer": "model"`, and run
    `/honeywagon:audit full` on it and on `clean-plugin`. The unit tests cannot run a
    model, so this run, looked at by eye, is the test of the prompt.
@@ -433,7 +438,7 @@ or replaces `urlopen` with a fake that plays back a recorded response.
 | --- | --- |
 | `.claude-plugin/plugin.json` | Name, version and description of the plugin |
 | `skills/audit/SKILL.md` | The command `/honeywagon:audit`, and `/honeywagon:audit full`: what Claude runs and how it shows the report |
-| `agents/access-checker.md` | The access checker, a subagent that may only read |
+| `agents/access-checker.md`, `agents/data-flow-checker.md` | The checkers, one subagent per checker, which may only read |
 | `agents/verifier.md` | The verifier, a subagent that tries to refute one finding |
 | `bin/honeywagon-audit` and `.cmd` | Find the core, as the `honeywagon` command or as a module of a Python, and run it. They install nothing |
 | `hooks/hooks.json` | One hook, before every `Read`, `Grep` and `Glob`, that runs `bin/honeywagon-guard` |
@@ -454,6 +459,11 @@ Rules that the plugin keeps, each with a test in `tests/test_plugin.py`:
   writes the findings to a file and passes its path. Every such file is named for the
   session, `${CLAUDE_SESSION_ID}-<step>.json`, so that two audits at the same time
   keep apart.
+- **The subagents run in the foreground.** The skill starts every checker and verifier
+  with `run_in_background: false`. A subagent in the background ends the turn, and the
+  `allowed-tools` of the skill do not hold in the turn that resumes when it is done:
+  a headless run then stops at the first write to `~/.honeywagon/runs/`. Seen in the
+  runs of step 5c, when the session sent two checkers to the background.
 - **The commands in the skill are commands the core accepts.** The test parses them
   with the parsers of `cli.py`.
 - **The subagents may only read:** `tools` is exactly `Read, Grep, Glob`, and each

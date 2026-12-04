@@ -17,8 +17,8 @@ it from inside Claude Code with `/honeywagon:audit`. The audit lists
 what a project can do (its tools, MCP servers, hooks and agents, and which tables each
 tool reaches), points to the parts that deserve attention first, runs nineteen checks
 written in code, and gives a report with a proposed verdict. Step 5 is under way:
-`/honeywagon:audit full` adds checkers that use a model, and the first of six, for
-access, is built. What is not checked yet, the report says under "not checked".
+`/honeywagon:audit full` adds checkers that use a model, and two of six, for access
+and for data flow, are built. What is not checked yet, the report says under "not checked".
 
 ## Use it in Claude Code
 
@@ -103,8 +103,8 @@ per kind of project:
 .venv\Scripts\python evaluate.py --layer deterministic
 ```
 
-Today it finds all 26 planted mistakes that code can find, with no false finding. The
-other 10 need judgment. The checkers that use a model run inside Claude Code, so they
+Today it finds all 27 planted mistakes that code can find, with no false finding. The
+other 17 need judgment. The checkers that use a model run inside Claude Code, so they
 are tried by hand with `/honeywagon:audit full`; their findings, saved as JSON, can be
 compared with `evaluate.py --results <folder>`.
 
