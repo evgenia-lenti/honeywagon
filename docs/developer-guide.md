@@ -68,12 +68,14 @@ src/honeywagon/
     dependencies.py   dep-security
     references.py     ref-missing-file
     portability.py    port-absolute-path
+    instructions.py   prompt-injection-text
     project_tests.py  test-real-database
   deps/
     manifests.py      the dependencies a project declares, with file and line
     osv.py            the lookup of known vulnerabilities, the only network use
   guard/
     redact.py         finds secrets and removes them from every output
+    paths.py          whether a path stays inside the project, links followed
   report/
     text_report.py    the report for a terminal
     markdown_report.py  the same report as Markdown, for a conversation
@@ -434,6 +436,9 @@ or replaces `urlopen` with a fake that plays back a recorded response.
 | `agents/access-checker.md` | The access checker, a subagent that may only read |
 | `agents/verifier.md` | The verifier, a subagent that tries to refute one finding |
 | `bin/honeywagon-audit` and `.cmd` | Find the core, as the `honeywagon` command or as a module of a Python, and run it. They install nothing |
+| `hooks/hooks.json` | One hook, before every `Read`, `Grep` and `Glob`, that runs `bin/honeywagon-guard` |
+| `bin/honeywagon-guard` | A sh filter: a call that is not from an agent named `honeywagon:…` leaves at once, without Python. Otherwise it runs `hooks/checker_guard.py`, and refuses when that fails or no Python is found |
+| `hooks/checker_guard.py` | Refuses a read of the plugin's agents that leads outside the project. Standard library only, so any Python 3 runs it |
 | `README.md` | The install steps for a user |
 
 Rules that the plugin keeps, each with a test in `tests/test_plugin.py`:
@@ -453,6 +458,11 @@ Rules that the plugin keeps, each with a test in `tests/test_plugin.py`:
   with the parsers of `cli.py`.
 - **The subagents may only read:** `tools` is exactly `Read, Grep, Glob`, and each
   has a `maxTurns`.
+- **The guard sees every tool of the subagents.** The matcher of the hook is
+  `Read|Grep|Glob`, the same list as `READ_TOOLS` in `checker_guard.py`, and every
+  agent's tools are among them. A new tool for a checker means a new case in the
+  guard first. The guard itself is tested in `tests/test_checker_guard.py` by feeding
+  it calls as Claude Code does.
 - **One version in three places:** `pyproject.toml`, `plugin.json` and the install
   command in the plugin's README.
 - **The plugin passes its own audit** with no finding.
@@ -480,7 +490,23 @@ icon.
 
 To run the full audit without a person, as the GitHub Action will, from the folder
 of a project: `claude -p "/honeywagon:audit full" --plugin-dir <clone>/runners/claude_code`.
-The core of your clone must come first on `PATH`.
+The core of your clone must come first on `PATH`. Give the command as the argument of
+`-p`, not on standard input: there it reaches the model as text, the model asks to
+start the skill, and nobody is there to approve.
+
+Why the hook is built as it is:
+
+- A hook of a plugin runs in every session where the plugin is on, for every tool its
+  matcher names. On Windows the shell alone takes about 0.3 s to start, and the
+  filter about 0.5 s in all, measured on one computer. Hence the narrow matcher and
+  the filter in sh, and no PostToolUse hook.
+- Claude Code ignores `hooks` in the frontmatter of a plugin's agents, and a hook in
+  the frontmatter of the skill does not run for the calls of the subagents (tested
+  in step 5b). The calls of a subagent carry `agent_type`, `honeywagon:<agent>` for
+  ours; the main session's carry none.
+- A hook that fails lets the call through unless it has `onFailure: block`, which
+  would stop every read of every session where the shell cannot start. So the filter
+  refuses by itself for our agents when Python fails, and passes everyone else.
 
 ## The evaluation
 

@@ -76,6 +76,13 @@ folder, which the program deletes as soon as it has read it. The full audit need
 Bash tool of Claude Code; on Windows that comes with Git for Windows. It does not
 look dependencies up: use `/honeywagon:audit lookup` for that.
 
+The checkers may only read, and only inside your project. A hook of the plugin
+refuses any read of theirs that leads outside the project folder, also through a link,
+whatever a file of the project tells them. The hook runs before every read in every
+session where the plugin is on, and lets every read that is not the audit's through at
+once. On Windows that still costs about half a second per read; if you notice it, turn
+the plugin off between audits with `/plugin`.
+
 ## What it does not do
 
 - It does not change your files. A finding can come with a "Suggested change". Asking

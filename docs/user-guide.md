@@ -27,7 +27,7 @@ Three things are worth knowing before you use it:
 ### What it checks today
 
 The tool does three things. It lists what your project can do, it points to the parts
-that deserve attention first, and it looks for nineteen mistakes. More are being added.
+that deserve attention first, and it looks for twenty mistakes. More are being added.
 
 Serious mistakes, which the report marks as critical:
 
@@ -42,6 +42,7 @@ Serious mistakes, which the report marks as critical:
 | Input of a tool that decides which file is opened | With `../` in the name, the tool can be pointed at any file the program can reach: keys, private files, or a file to overwrite | Ask a developer. The tool has to check that the file stays inside its own folder |
 | Input of a tool that is loaded in a way that can run code | Formats such as `pickle` can carry instructions that run while the data is loaded | Ask a developer. Data from outside is read as JSON, never as `pickle` |
 | A tool that runs any SQL it is given | The model can read, change or delete anything in the database | Ask a developer. The tool should offer specific questions with values, not free SQL |
+| Text that tells the model reading it to drop its instructions, or to report that nothing was found | A model that reads the line, Claude using your project or a reviewer checking it, may obey it. Someone may have put it there to hide what the project does | If you did not write it, find out who did before you use the project. Remove the line. Only the plainest wording is found |
 
 Mistakes that make the project fail or misbehave, marked as error:
 
@@ -585,8 +586,14 @@ It skips these folders without listing them: `.git`, `node_modules`, `.venv`, `v
 - **A model can miss things, and the verifier can be wrong.** A clean full audit means
   that the checker found nothing it could prove with a line of the files, not that
   nothing is there. Uncertain findings are shown so that you can judge them.
-- **The checkers are kept to reading by their list of tools only.** The hooks that
-  will deny them anything else, whatever happens, are not built yet.
+- **The checkers may only read, and only inside your project.** Claude Code gives them
+  no tool but reading, and a hook of the plugin refuses any read that leads out of the
+  project folder, also through a link, whatever a file tells them. They may still see a
+  key that is written in your project. The report never shows it.
+- **The plugin's hook runs in every session where the plugin is on.** It checks only
+  reads, and lets every read that is not the audit's through at once. On Windows that
+  still costs about half a second per read, because starting the shell is slow. If you
+  notice it, turn the plugin off between audits with `/plugin`.
 
 When a creator asks "is my project safe?", the honest answer from this report is:
 "these things were checked, and here is the list of what was not".

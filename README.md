@@ -103,8 +103,8 @@ per kind of project:
 .venv\Scripts\python evaluate.py --layer deterministic
 ```
 
-Today it finds all 23 planted mistakes that code can find, with no false finding. The
-other 9 need judgment. The checkers that use a model run inside Claude Code, so they
+Today it finds all 26 planted mistakes that code can find, with no false finding. The
+other 10 need judgment. The checkers that use a model run inside Claude Code, so they
 are tried by hand with `/honeywagon:audit full`; their findings, saved as JSON, can be
 compared with `evaluate.py --results <folder>`.
 

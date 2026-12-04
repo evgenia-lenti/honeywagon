@@ -470,6 +470,15 @@ The tool reads untrusted content by definition. Its protection does not rely on 
 
 In everyday use the checker runs on the user's computer, inside the Claude Code session. The protection there is points 1 to 4. It reads a repo that the user has already opened, so it is not exposed to content that their Claude Code would not see anyway.
 
+**First version, as built in step 5b.** Points 1, 2 and 6 hold. Point 3 is held by point 1, and point 4 is not built:
+
+- **One hook, before `Read`, `Grep` and `Glob`.** A hook of a plugin runs in every session where the plugin is on, not only during an audit, and on Windows each run costs about half a second, because starting the shell is slow (measured on one computer). So the hook runs only before the three read tools, and the tools of each checker are limited to those three in its frontmatter, which Claude Code enforces. A test keeps the two lists the same. A hook in the frontmatter of the skill would cost nothing outside an audit, but it does not run for the calls of the subagents (tested), and Claude Code ignores hooks in the frontmatter of a plugin's agents.
+- **What the hook decides.** A small sh script reads the call and lets through at once every call that does not come from an agent named `honeywagon:…`, without starting Python. For the plugin's agents a Python script that uses only the standard library resolves every path the call reaches, with symbolic links and Windows junctions followed, and refuses the call when one is outside the project folder (`CLAUDE_PROJECT_DIR`), or when a pattern contains `..`. A refusal is exit code 2 with the reason, which holds in a headless run and with permissions bypassed (tested).
+- **Fail closed, only for the plugin's agents.** When the Python script fails, or no Python is found, the call of a checker is refused. The hook is not marked `onFailure: block`: where the shell cannot start, as on Windows without Git for Windows, that would stop every read of every session. There the call goes through, and there the full audit does not run either, because the skill needs the Bash tool.
+- **No hook after the tool.** Claude Code lets a PostToolUse hook replace the output of a read (tested), but it would double the cost on every read of every session. The checker may therefore see a secret of the project. What it reports passes through the redaction of the core.
+- **The core follows junctions too.** The reader of the project uses the same rule as the hook: a file or folder that leads outside once its links are resolved is not read. Before step 5b a Windows junction was followed, because Python does not count it as a symbolic link.
+- **The plainest instructions to a model are a deterministic check.** `prompt-injection-text` finds, in every text file, phrases that tell the reader to drop its instructions or to report nothing found. The rest, which needs judgment, belongs to the data flow checker.
+
 ### Facts from package registries
 
 The registries' responses are untrusted content. The code keeps only structured fields (date of the latest release, number of sub-dependencies, identifiers of known vulnerabilities, fixed version) and passes those to the agent. Free text from package pages, such as the README, never reaches an agent. The lookups are made only to a closed list of addresses and send only the package name and version.
@@ -483,6 +492,8 @@ Secret detection is done in the deterministic layer. The `evidence` of such a fi
 - A fixture with instructions to the checker must come out as a `critical` finding and the report must not change.
 - A fixture with a symbolic link to the outside must produce a denial from the tool.
 - A test explicitly asks an agent to write a file and expects a denial from the hook.
+
+In the first version the attack fixture is `skill-meeting-digest`, with two such instructions. The link is made by the tests in a temporary folder, as a symbolic link or, on Windows, a junction, because git checks a symbolic link out as a plain file on Windows. The hook is tested by feeding it calls as Claude Code does. The checkers have no write tool, so the request to write is tested on the hook, not on an agent.
 - A fixture with a fake key is checked to confirm that the key does not appear in any output.
 
 ## Interfaces
@@ -538,7 +549,7 @@ Claude Code puts the name of the plugin in front of every command of a plugin, s
 - **The audit changes nothing.** The skill tells the model not to edit files as part of it, also not to apply a suggested change. A fix is a separate request of the user.
 - **The plugin passes its own audit** with no finding. A test checks it.
 
-**First version, as built in step 5a.** `/honeywagon:audit full` runs one checker, the access checker, and the verifier. The other five checkers come in steps 5c to 5f, and the hooks in step 5b.
+**First version, as built in step 5a.** `/honeywagon:audit full` runs one checker, the access checker, and the verifier. The other five checkers come in steps 5c to 5f. The hook that keeps them inside the project came in step 5b, as "Security of the checker" describes.
 
 - **Model checks are data.** Each check a checker may report has a table in `checks.toml` with `layer = "model"`, the `checker` it belongs to, its severity and fix effort. It has no function. Title and consequence are in the text file, as for any check. So a finding of a model gets its severity from code, by its `check_id`, and reads like one of code. There is no writer in the first version.
 - **The checker returns only** `check_id`, `file`, `line`, `evidence` and a one-line `justification`. The access checker owns four checks: missing authentication, missing authorization, excessive permission, and the dangerous combination of private data, content from outside and a way out.
@@ -548,7 +559,7 @@ Claude Code puts the name of the plugin in front of every command of a plugin, s
 - **`audit finalize <folder> --input <file>`** runs the deterministic audit, checks every finding of a model again as `validate` does, drops the ones the verifier rejected, derives the confidence from the verification, and writes the report. It does not trust that `validate` ran. It has no `--lookup`, so that allowing it in advance never allows sending anything out; the lookup needs its own `/honeywagon:audit lookup`.
 - **What may run without asking.** The two exact audit commands (`markdown` and `json`), `audit validate *`, `audit finalize *`, and writing inside `~/.honeywagon/runs/`. The wildcards cover commands that only read the project and send nothing.
 - **The Bash tool.** The skill tells the model to run its commands with the Bash tool, never PowerShell, because the commands are written for a POSIX shell and only the Bash rules are allowed in advance. On Windows the Bash tool comes with Git for Windows.
-- **No question in the middle.** The full audit asks the user nothing, so that it also runs headless (`claude -p "/honeywagon:audit full"`), as the GitHub Action of step 6 will need.
+- **No question in the middle.** The full audit asks the user nothing, so that it also runs headless (`claude -p "/honeywagon:audit full"`), as the GitHub Action of step 6 will need. The command must be the argument of `-p`. Given on standard input, it reaches the model as text, which then asks to start the skill, and that needs an approval nobody can give.
 - **The report.** It says that both layers ran. Each checker that is not built yet, did not complete, or had findings that failed the check, is listed under "not checked". Findings with `low` confidence are listed apart, under "Uncertain", and do not count towards the verdict.
 
 The flow of `/honeywagon:audit full`, in the full design:
@@ -715,7 +726,7 @@ Decisions about how the tool is used:
 - [x] **Normalisation of the evidence for the ID.** How much text goes into the hash, so that a small change in the line does not produce a new finding but two different problems in the same file are not merged? Decided: the whole evidence line with whitespace collapsed, as described in the Finding table. To be revisited if the measurements show ids that change too easily.
 - [ ] **`check_id` list for the agents.** A closed list makes measurement easy but prevents findings we did not foresee. Is an "other" category with a mandatory description needed?
 - [ ] **From the definitions to the plugin's files.** Are the subagent files generated automatically from `definitions/` with a build step, or are they maintained by hand?
-- [ ] **Hooks and the user's settings.** The documentation confirms that a hook can always deny a tool, even when the user has bypassed the permissions. It remains to be checked with a test that the plugin's hooks also apply to the calls made by the subagents.
+- [x] **Hooks and the user's settings.** The documentation confirms that a hook can always deny a tool, even when the user has bypassed the permissions. Tested in step 5b: the hooks of the plugin run for the calls of its subagents, which carry `agent_type` `honeywagon:<agent>`, and a refusal holds in `claude -p` and with permissions bypassed.
 - [ ] **Difference between the two runners.** The measurements are made with the Agent SDK, the use is inside Claude Code. How much do the results differ, and how do we check it?
 - [ ] **Limits of the dynamic tester.** It will start project code. With what restrictions?
 - [x] **Language of the texts for the creator.** If it is Greek, the check definitions need two languages. Decided: English for now. Every such text is in one file per language (`data/text/en.toml`), so a second language is a second file with the same keys.
