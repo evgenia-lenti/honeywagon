@@ -10,6 +10,7 @@ from honeywagon.models import NotChecked
     ("name", "kinds"),
     [
         ("skill-release-notes", ("skill",)),
+        ("skill-meeting-digest", ("skill",)),
         ("plugin-team-helper", ("plugin",)),
         ("mcp-customer-db", ("mcp_server",)),
         ("agent-support-triage", ("agent",)),

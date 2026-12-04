@@ -1,0 +1,31 @@
+#!/bin/sh
+# Keeps the subagents of Honeywagon to reading inside the audited project.
+#
+# Claude Code runs this before every Read, Grep and Glob of every session where
+# the plugin is on. A call that does not come from one of the plugin's agents
+# leaves here at once, without starting Python. For the plugin's agents a
+# Python script decides, and when it cannot decide the call is refused.
+
+input=$(cat)
+case "$input" in
+  *'"agent_type"'*'"honeywagon:'*) ;;
+  *) exit 0 ;;
+esac
+
+guard="$(dirname "$0")/../hooks/checker_guard.py"
+for python in "py -3" python3 python; do
+  if $python -c "" >/dev/null 2>&1; then
+    printf '%s' "$input" | $python -I "$guard"
+    status=$?
+    if [ "$status" -eq 0 ]; then
+      exit 0
+    fi
+    if [ "$status" -ne 2 ]; then
+      echo "Honeywagon could not check this call, so it is refused." >&2
+    fi
+    exit 2
+  fi
+done
+
+echo "Honeywagon found no Python to check this call, so it is refused." >&2
+exit 2

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
+from honeywagon.guard.paths import inside
 from honeywagon.models import NotChecked
 
 SKIPPED_FOLDERS = frozenset(
@@ -93,7 +94,7 @@ class Project:
 
 def _read(path: Path, root: Path) -> ProjectFile | NotChecked:
     relative = path.relative_to(root).as_posix()
-    if path.is_symlink() and not path.resolve().is_relative_to(root):
+    if not inside(root, path):
         return NotChecked(relative, "symlink_outside")
     if path.suffix not in TEXT_SUFFIXES and path.name not in TEXT_NAMES:
         return NotChecked(relative, "file_type")
@@ -119,7 +120,7 @@ def load_project(root: Path) -> Project:
         kept = []
         for name in sorted(folder_names):
             path = Path(folder, name)
-            if path.is_symlink():
+            if path.is_symlink() or not inside(root, path):
                 not_read.append(
                     NotChecked(path.relative_to(root).as_posix(), "symlinked_folder")
                 )

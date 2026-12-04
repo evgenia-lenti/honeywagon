@@ -5,6 +5,7 @@ against what the core offers, and audit the plugin with the core.
 """
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -50,6 +51,7 @@ FINALIZE_COMMAND = (
     " --format markdown --exit-zero"
 )
 AGENTS = PLUGIN / "agents"
+GUARD = "honeywagon-guard"
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
@@ -213,11 +215,33 @@ def test_plugin_passes_its_own_audit() -> None:
     assert result.verdict.key == "no_reason_found"
 
 
-def test_plugin_has_no_hook_and_no_server_yet() -> None:
+def test_plugin_has_one_hook_the_guard_and_no_server() -> None:
     capabilities = run_audit(PLUGIN).capability_map
 
-    assert capabilities.hooks == ()
+    assert [(hook.event, hook.command) for hook in capabilities.hooks] == [
+        ("PreToolUse", f'"${{CLAUDE_PLUGIN_ROOT}}/bin/{GUARD}"')
+    ]
     assert capabilities.mcp_servers == ()
+
+
+def test_guard_runs_before_every_tool_the_agents_have() -> None:
+    """The guard sees only the tools its matcher names, so every tool of an
+    agent must be one of them, and one the guard knows how to check."""
+    hooks = read_json(PLUGIN / "hooks" / "hooks.json")["hooks"]
+    (entry,) = hooks["PreToolUse"]
+    script = (PLUGIN / "hooks" / "checker_guard.py").read_text(encoding="utf-8")
+    (known,) = re.findall(r"^READ_TOOLS = (\(.*\))$", script, re.MULTILINE)
+
+    assert entry["matcher"] == "|".join(ast.literal_eval(known))
+    for path in AGENTS.glob("*.md"):
+        tools = {t.strip() for t in agent_frontmatter(path.stem)["tools"].split(",")}
+        assert tools <= set(entry["matcher"].split("|")), path.stem
+
+
+def test_guard_is_the_only_hook_event_of_the_plugin() -> None:
+    hooks = read_json(PLUGIN / "hooks" / "hooks.json")["hooks"]
+
+    assert list(hooks) == ["PreToolUse"]
 
 
 def agent_frontmatter(name: str) -> dict[str, Any]:
@@ -275,7 +299,7 @@ def test_install_steps_name_the_version_of_the_package() -> None:
 
 
 def test_launchers_install_nothing() -> None:
-    for name in (LAUNCHER, f"{LAUNCHER}.cmd"):
+    for name in (LAUNCHER, f"{LAUNCHER}.cmd", GUARD):
         script = (PLUGIN / "bin" / name).read_text(encoding="utf-8")
 
         assert "honeywagon" in script

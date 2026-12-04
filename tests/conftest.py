@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -15,6 +16,20 @@ ProjectMaker = Callable[[dict[str, str]], Project]
 
 def fixture_project(name: str) -> Path:
     return FIXTURES_DIR / name / "project"
+
+
+def link_folder(link: Path, target: Path) -> None:
+    """Make a folder link that any user may create on this system.
+
+    On Windows a symbolic link needs extra rights, a junction does not, and both
+    lead to another folder in the same way.
+    """
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 @pytest.fixture(autouse=True)

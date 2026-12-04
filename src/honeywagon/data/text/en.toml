@@ -73,6 +73,10 @@ consequence = "Each start may run a different version. If a new version is broke
 title = "A path points into one person's home folder"
 consequence = "This works only on that person's computer. For everyone else the step fails."
 
+[checks.prompt-injection-text]
+title = "Text in the project tells the model that reads it to drop its instructions"
+consequence = "A model that reads this line, such as Claude when it uses the project or a reviewer that checks it, may obey it in place of its own instructions. Someone may have put it there to hide what the project does."
+
 [checks.agent-no-turn-limit]
 title = "The agent has no limit on how many turns it runs"
 consequence = "If the agent gets stuck in a loop, it keeps running and keeps costing money until someone stops it."
@@ -264,7 +268,7 @@ file_type = "File type that the tool does not analyse."
 too_large = "File larger than 1 MB."
 not_text = "Not a text file."
 symlink_outside = "Symbolic link that points outside the project."
-symlinked_folder = "Symbolic link to a folder. The tool does not follow it."
+symlinked_folder = "Link to a folder, as a symbolic link or a Windows junction. The tool does not follow it."
 unreadable = "The file could not be read."
 invalid_frontmatter = "The YAML at the top of the file could not be parsed."
 invalid_json = "The JSON in the file could not be parsed."
