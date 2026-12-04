@@ -111,14 +111,15 @@ empty, there is nothing to audit: go to F5 with no checker.
 
 ### F2. Run the checkers
 
-There are two checkers. Each has a name, a subagent and a file:
+There are three checkers. Each has a name, a subagent and a file:
 
 | Checker | Subagent | File |
 | --- | --- | --- |
 | `access` | `honeywagon:access-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json` |
 | `data_flow` | `honeywagon:data-flow-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-data_flow.json` |
+| `intent` | `honeywagon:intent-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-intent.json` |
 
-Start both subagents in the same response, so that they run together, each with
+Start all of them in the same response, so that they run together, each with
 `run_in_background: false`, and wait for their answers. Never start a subagent of this
 audit in the background: the audit must go on in this same turn, because the
 permissions of this skill end with it. Give each the same prompt:
@@ -129,7 +130,7 @@ permissions of this skill end with it. Give each the same prompt:
 
 Give them nothing else, and no opinion of yours. Each answers with a JSON object with
 a `findings` list. A checker that fails, or does not answer with that JSON, did not
-complete: give it the status `did_not_complete` in F5, and go on with the other.
+complete: give it the status `did_not_complete` in F5, and go on with the others.
 
 ### F3. Check their findings against the files
 
@@ -146,6 +147,7 @@ run the command of that checker:
 ```
 honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json
 honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-data_flow.json
+honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-intent.json
 ```
 
 Each answer lists the `accepted` findings and the `rejected` ones, each with the
@@ -174,7 +176,7 @@ the field out.
 
 With the Write tool, write everything to
 `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-finalize.json` as
-`{"checkers": {"access": {"status": "completed", "findings": [...]}, "data_flow": {"status": "completed", "findings": [...]}}}`.
+`{"checkers": {"access": {"status": "completed", "findings": [...]}, "data_flow": {"status": "completed", "findings": [...]}, "intent": {"status": "completed", "findings": [...]}}}`.
 The findings of each checker are its accepted ones of F3, each with its
 `verification`. For a checker that did not complete, give
 `{"status": "did_not_complete", "findings": []}`. With nothing to audit, give

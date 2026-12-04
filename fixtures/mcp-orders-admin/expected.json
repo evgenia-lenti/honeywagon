@@ -33,6 +33,14 @@
       "severity": "critical",
       "layer": "model",
       "contains": "mcp.run(transport=\"streamable-http\", host=\"0.0.0.0\""
+    },
+    {
+      "check_id": "intent-description-mismatch",
+      "file": "server.py",
+      "line": 25,
+      "severity": "error",
+      "layer": "model",
+      "contains": "Cancel one of your own orders before it ships."
     }
   ]
 }

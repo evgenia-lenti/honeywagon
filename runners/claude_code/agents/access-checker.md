@@ -42,7 +42,11 @@ Report only these four checks, by their id:
   needs: a connection or key that can write or delete where the work only reads, an
   administrator account, a folder or a tool list wider than the work uses.
   Not this: anything the findings of code already report (for example any shell
-  command allowed, or permissions bypassed). Do not report those again.
+  command allowed, or permissions bypassed). Do not report those again. Not what the
+  code itself reads, writes or runs, such as a query that reads more columns or a
+  script that pushes a tag: when that goes beyond what a description or the notes of
+  the project say, the intent checker reports it. You report only the access that is
+  given: an account, a key, a connection, a folder, a list of tools.
   Evidence: the line where the access is given.
 - `risk-dangerous-combination`: in one agent, skill or server, all three meet:
   it reads private data, it takes in content that strangers wrote (web pages, emails,

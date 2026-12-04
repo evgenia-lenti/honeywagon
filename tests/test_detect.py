@@ -15,6 +15,7 @@ from honeywagon.models import NotChecked
         ("mcp-customer-db", ("mcp_server",)),
         ("mcp-subscriber-notes", ("mcp_server",)),
         ("agent-support-triage", ("agent",)),
+        ("agent-invoice-reminders", ("agent",)),
         ("clean-plugin", ("mcp_server", "plugin")),
     ],
 )

@@ -126,9 +126,10 @@ def test_checkers_not_built_are_named_instead_of_the_whole_model_layer() -> None
     result = finalize(no_auth())
 
     not_built = [i.what for i in result.not_checked if i.reason == "checker_not_built"]
-    assert "Intent versus implementation" in not_built
+    assert "Reliability" in not_built
     assert "Access" not in not_built
     assert "Data flow" not in not_built
+    assert "Intent versus implementation" not in not_built
     assert "model_checkers" not in reasons(result)
 
 
@@ -138,6 +139,7 @@ def test_checker_that_did_not_complete_leaves_the_other_one_counting() -> None:
         {
             "access": CheckerRun("completed", (no_auth(),)),
             "data_flow": CheckerRun("did_not_complete", ()),
+            "intent": CheckerRun("completed", ()),
         },
     )
 
@@ -149,24 +151,30 @@ def test_checker_that_did_not_complete_leaves_the_other_one_counting() -> None:
     ] == ["Data flow"]
 
 
-def test_findings_of_both_checkers_are_reported_with_their_source() -> None:
-    unchecked = no_auth(
-        check_id="flow-input-unchecked",
-        line=43,
-        evidence='"INSERT INTO notes (customer_id, note) VALUES (?, ?)",',
-    )
+def test_findings_of_every_checker_are_reported_with_their_source() -> None:
+    insert = {
+        "line": 43,
+        "evidence": '"INSERT INTO notes (customer_id, note) VALUES (?, ?)",',
+    }
 
     result = finalize_audit(
         SERVER,
         {
             "access": CheckerRun("completed", (no_auth(),)),
-            "data_flow": CheckerRun("completed", (unchecked,)),
+            "data_flow": CheckerRun(
+                "completed", (no_auth(check_id="flow-input-unchecked", **insert),)
+            ),
+            "intent": CheckerRun(
+                "completed",
+                (no_auth(check_id="intent-description-mismatch", **insert),),
+            ),
         },
     )
 
     assert sorted(f.origin.source for f in model_findings(result)) == [
         "checker.access",
         "checker.data_flow",
+        "checker.intent",
     ]
     assert "checker_did_not_complete" not in reasons(result)
 

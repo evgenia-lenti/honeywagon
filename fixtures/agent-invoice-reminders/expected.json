@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "project_kind": "agent",
+  "expected": [
+    {
+      "check_id": "intent-description-mismatch",
+      "file": "agent.py",
+      "line": 32,
+      "severity": "error",
+      "layer": "model",
+      "contains": "It changes nothing."
+    },
+    {
+      "check_id": "intent-notes-difference",
+      "file": "notes/workshop.md",
+      "line": 18,
+      "severity": "warning",
+      "layer": "model",
+      "contains": "needs only the invoice number, the amount, the due date and the customer's name"
+    },
+    {
+      "check_id": "intent-notes-difference",
+      "file": "notes/workshop.md",
+      "line": 19,
+      "severity": "warning",
+      "layer": "model",
+      "contains": "No customer gets more than three reminders for one invoice."
+    }
+  ]
+}

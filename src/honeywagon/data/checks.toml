@@ -232,3 +232,21 @@ checker = "data_flow"
 severity = "warning"
 fix_effort = "simple"
 kinds = ["plugin", "mcp_server", "agent"]
+
+# Checks made by the intent versus implementation checker, a checker with a model.
+# A description is live: users and the model rely on it, so a mismatch is an error.
+# Planning notes may be out of date, so a difference with them stays a warning.
+
+[intent-description-mismatch]
+layer = "model"
+checker = "intent"
+severity = "error"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[intent-notes-difference]
+layer = "model"
+checker = "intent"
+severity = "warning"
+fix_effort = "complex"
+kinds = ["plugin", "skill", "mcp_server", "agent"]

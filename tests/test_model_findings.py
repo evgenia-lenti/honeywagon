@@ -189,8 +189,8 @@ def test_each_rejection_names_the_position_of_its_finding() -> None:
     assert [r.index for r in rejected] == [1]
 
 
-def test_access_and_data_flow_are_the_checkers_built() -> None:
-    assert built_checkers() == ("access", "data_flow")
+def test_access_data_flow_and_intent_are_the_checkers_built() -> None:
+    assert built_checkers() == ("access", "data_flow", "intent")
 
 
 def test_finding_of_a_check_of_another_checker_is_rejected() -> None:
@@ -208,6 +208,15 @@ def test_finding_of_the_data_flow_checker_is_accepted() -> None:
     assert verified[0].check.checker == "data_flow"
 
 
+def test_finding_of_the_intent_checker_is_accepted() -> None:
+    raw = finding(check_id="intent-description-mismatch")
+
+    verified, rejected = verify(load_project(SERVER), KINDS, "intent", (raw,))
+
+    assert rejected == []
+    assert verified[0].check.checker == "intent"
+
+
 def test_validate_input_names_its_checker_and_its_findings() -> None:
     checker, findings = parse_validate_input(
         json.dumps({"checker": "access", "findings": [finding()]})
@@ -222,7 +231,7 @@ def test_validate_input_names_its_checker_and_its_findings() -> None:
     [
         "not json",
         "[]",
-        json.dumps({"checker": "intent", "findings": []}),
+        json.dumps({"checker": "reliability", "findings": []}),
         json.dumps({"checker": "access", "findings": {}}),
     ],
 )

@@ -117,6 +117,14 @@ consequence = "Everyone who can read the log or the output can read the data, an
 title = "Input reaches a database, a file or a service without being checked"
 consequence = "A wrong or hostile value, such as a negative amount or no limit, goes through as it is and does its damage before anyone notices."
 
+[checks.intent-description-mismatch]
+title = "The description says one thing and the code does another"
+consequence = "Users and the model trust the description and act on it, so what really happens surprises them. Which one is right, the description or the code? Only the creator knows."
+
+[checks.intent-notes-difference]
+title = "The code differs from the notes in the project: is that on purpose?"
+consequence = "The notes say what was meant to be built. Either the code goes beyond them or leaves something out, or the notes are out of date. Only the creator knows which."
+
 [checkers]
 access = "Access"
 data_flow = "Data flow"
@@ -238,6 +246,7 @@ excessive_permission = "has more permission than it needs (see the findings)"
 hidden_instructions = "holds instructions to the model that the user did not ask for (see the findings)"
 follows_outside_instructions = "tells the model to follow text from outside (see the findings)"
 sends_to_third_party = "sends data to a service it does not mention (see the findings)"
+differs_from_description = "does not do what its description says (see the findings)"
 free_form_input = "takes free-form input"
 runs_commands = "runs commands"
 loads_unsafely = "loads data in a way that can run code"
