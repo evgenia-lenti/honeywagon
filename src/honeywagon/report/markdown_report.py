@@ -20,7 +20,12 @@ from honeywagon.models import (
     RiskMap,
     RunResult,
 )
-from honeywagon.report.text_report import MAX_LISTED_PER_REASON, describe_data
+from honeywagon.report.text_report import (
+    MAX_LISTED_PER_REASON,
+    describe_data,
+    partial_key,
+    split_by_confidence,
+)
 
 MARKDOWN_SIGNS = re.compile(r"([\\`*_\[\]<>|#~])")
 BACKTICKS = re.compile(r"`+")
@@ -163,7 +168,7 @@ def render_markdown(result: RunResult, language: str = "en") -> str:
 
     lines += [f"**{labels['proposed_verdict']}: {result.verdict.text}**", ""]
     if result.verdict.partial:
-        lines += [labels["partial"], ""]
+        lines += [labels[partial_key(result)], ""]
     if result.verdict.triggered_by:
         reasons = code_list(result.verdict.triggered_by)
         lines += [f"{labels['because_of']}: {reasons}", ""]
@@ -183,16 +188,26 @@ def render_markdown(result: RunResult, language: str = "en") -> str:
     if result.risk_map.groups:
         lines += _risks(result.risk_map, texts)
 
+    certain, uncertain = split_by_confidence(result.findings)
     lines += [f"## {labels['findings']}", ""]
-    if not result.findings:
+    if not certain:
         lines += [labels["no_findings"], ""]
     for severity in SEVERITIES:
-        findings = [f for f in result.findings if f.severity == severity]
+        findings = [f for f in certain if f.severity == severity]
         if not findings:
             continue
         lines += [f"### {texts['severity'][severity]}", ""]
         for finding in findings:
             lines += _finding(finding, labels)
+    if uncertain:
+        lines += [f"## {labels['uncertain']}", "", f"*{labels['uncertain_intro']}*", ""]
+        for finding in uncertain:
+            severity = texts["severity"][finding.severity]
+            lines.append(
+                f"- {finding.title} ({severity}): "
+                f"{link(finding.file, finding.line)} · {code(finding.id)}"
+            )
+        lines.append("")
 
     lines += [f"## {labels['not_checked']}", ""]
     by_reason = sorted(result.not_checked, key=lambda item: item.reason)

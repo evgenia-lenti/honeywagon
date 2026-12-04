@@ -13,15 +13,23 @@ from honeywagon.checks import (
     secrets,
     tools,
 )
-from honeywagon.checks.registry import Check, Hit, load_checks
+from honeywagon.checks.registry import (
+    Check,
+    Hit,
+    ModelCheck,
+    load_checks,
+    load_model_checks,
+)
 
 __all__ = [
     "Check",
     "Hit",
+    "ModelCheck",
     "agents",
     "dependencies",
     "hooks",
     "load_checks",
+    "load_model_checks",
     "mcp_servers",
     "network",
     "permissions",

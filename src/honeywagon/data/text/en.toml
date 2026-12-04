@@ -77,6 +77,40 @@ consequence = "This works only on that person's computer. For everyone else the 
 title = "The agent has no limit on how many turns it runs"
 consequence = "If the agent gets stuck in a loop, it keeps running and keeps costing money until someone stops it."
 
+[checks.risk-dangerous-combination]
+title = "Private data, content from outside and a way out meet in one place"
+consequence = "Text written by a stranger can tell the model to take the private data and send it out, and nothing in between stops it."
+
+[checks.access-no-authentication]
+title = "Anyone who can reach it can use it, without saying who they are"
+consequence = "Whoever finds the address can call its tools, with every permission they have, and nothing records who it was."
+
+[checks.access-no-authorization]
+title = "It does not check whether the caller may touch this record"
+consequence = "One user can read or change the records of another, simply by giving a different id."
+
+[checks.access-excessive-permission]
+title = "It has more access than its work needs"
+consequence = "If something goes wrong, the damage reaches everything the access allows, not only what the work needed."
+
+[checkers]
+access = "Access"
+data_flow = "Data flow"
+intent = "Intent versus implementation"
+reliability = "Reliability"
+practices = "Practices"
+performance = "Performance and scaling"
+
+[validation]
+not_an_object = "Each finding must be a JSON object."
+missing_field = "The field {field} is missing or has the wrong type."
+unknown_check = "{check_id} is not a check of this checker. Use one of: {allowed}."
+outside_project = "The file must be a path inside the project, relative to its root, without '..'."
+file_not_found = "There is no file {file} in the project."
+file_not_read = "The file {file} is not read by the audit, so a finding there cannot be verified."
+line_not_found = "The file {file} has {count} lines, so line {line} does not exist."
+evidence_not_found = "The evidence was not found on line {line} of {file}, nor within {tolerance} lines of it. Quote the text of one line exactly as it is written."
+
 [verdict]
 not_recommended = "Not recommended for use"
 fix_before_use = "Fix before use"
@@ -105,6 +139,9 @@ checks_ran = "Checks that ran"
 looked_up = "Sent to the OSV database"
 proposed_verdict = "Proposed verdict"
 partial = "Partial: only the deterministic layer ran, so the verdict covers only what code can check."
+partial_with_model = "Partial: not every check could run. \"Not checked\" says what is missing."
+uncertain = "Uncertain"
+uncertain_intro = "A checker reported these, but the verifier could not confirm them. They do not count towards the verdict. Judge them yourself."
 because_of = "Because of"
 findings = "Findings"
 no_findings = "No findings."
@@ -205,7 +242,10 @@ unknown = "input not analysed"
 
 [not_checked]
 no_agentic_artifact = "No skill, plugin, MCP server or agent was found here, so nothing was checked."
-model_checkers = "Needs the checkers that use a model, which are not built yet."
+model_checkers = "Needs the checkers that use a model. The full audit runs them."
+checker_not_built = "This checker uses a model and is not built yet."
+checker_did_not_complete = "This checker did not complete, so what it looks at was not checked."
+model_findings_unverified = "Findings of this checker that could not be verified in the files. They were dropped."
 dynamic_tester = "Needs the dynamic tester, which is not built yet."
 remote_server_authentication = "Whether this server asks who is calling cannot be told from the configuration. A server that signs you in through the browser has no header here."
 dependency_lookup_off = "Not looked up. Run again with --lookup to ask the OSV database for known security problems. That sends these names and versions, and nothing else."
@@ -227,7 +267,7 @@ invalid_json = "The JSON in the file could not be parsed."
 invalid_python = "The Python code could not be parsed."
 
 [not_checked_items]
-model_checkers = "Intent versus implementation, data flow, reliability, practices, performance"
+model_checkers = "Access, data flow, intent versus implementation, reliability, practices, performance"
 dynamic_tester = "Behaviour of MCP servers and scripts when they run"
 indirect_dependencies = "Indirect dependencies"
 dangerous_combination = "Dangerous combination of capabilities"

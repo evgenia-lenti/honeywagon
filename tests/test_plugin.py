@@ -4,6 +4,7 @@ Claude Code itself is not needed here. The tests check the files of the plugin
 against what the core offers, and audit the plugin with the core.
 """
 
+import argparse
 import json
 import os
 import re
@@ -12,13 +13,21 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from honeywagon.capability import analyse
-from honeywagon.cli import build_parser
+from honeywagon.checks import load_model_checks
+from honeywagon.cli import (
+    COMMANDS,
+    build_finalize_parser,
+    build_parser,
+    build_validate_parser,
+)
 from honeywagon.files import load_project
 from honeywagon.pipeline import run_audit
 
@@ -29,6 +38,18 @@ LAUNCHER = "honeywagon-audit"
 # The one command that runs without asking, and the one that must ask.
 AUDIT_COMMAND = f"{LAUNCHER} . --format markdown --exit-zero"
 LOOKUP_COMMAND = f"{AUDIT_COMMAND} --lookup"
+JSON_COMMAND = f"{LAUNCHER} . --format json --exit-zero"
+# The commands of the full audit, and the only folder the skill may write to.
+# Claude Code puts the id of the session in place of SESSION before the model
+# sees the skill, so that two audits at the same time use different files.
+RUNS = "~/.honeywagon/runs/"
+SESSION = "${CLAUDE_SESSION_ID}"
+VALIDATE_COMMAND = f"{LAUNCHER} validate . --input {RUNS}{SESSION}-access.json"
+FINALIZE_COMMAND = (
+    f"{LAUNCHER} finalize . --input {RUNS}{SESSION}-finalize.json"
+    " --format markdown --exit-zero"
+)
+AGENTS = PLUGIN / "agents"
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
@@ -71,17 +92,36 @@ def test_only_the_plugin_folder_is_given_out() -> None:
     assert "skills/audit/SKILL.md" in names
 
 
-def test_skill_may_run_one_exact_command_without_asking() -> None:
+def test_skill_may_run_only_the_commands_of_the_core_without_asking() -> None:
     analysis = analyse(load_project(PLUGIN))
 
-    assert [tool.name for tool in analysis.allowed_tools] == [f"Bash({AUDIT_COMMAND})"]
+    assert [tool.name for tool in analysis.allowed_tools] == [
+        f"Bash({AUDIT_COMMAND})",
+        f"Bash({JSON_COMMAND})",
+        f"Bash({LAUNCHER} validate *)",
+        f"Bash({LAUNCHER} finalize *)",
+        f"Edit({RUNS}**)",
+    ]
 
 
 def test_lookup_is_never_allowed_in_advance() -> None:
     frontmatter = SKILL.read_text(encoding="utf-8").split("---")[1]
 
     assert "--lookup" not in frontmatter
-    assert "*" not in frontmatter
+
+
+@pytest.mark.parametrize(
+    ("command", "parser"),
+    [("validate", build_validate_parser), ("finalize", build_finalize_parser)],
+)
+def test_commands_allowed_with_any_arguments_cannot_send_anything(
+    command: str, parser: Callable[[], argparse.ArgumentParser]
+) -> None:
+    options = {
+        option for action in parser()._actions for option in action.option_strings
+    }
+
+    assert "--lookup" not in options, command
 
 
 @pytest.mark.parametrize("command", [AUDIT_COMMAND, LOOKUP_COMMAND])
@@ -94,6 +134,61 @@ def test_skill_shows_the_commands_and_the_core_accepts_them(command: str) -> Non
     options = build_parser().parse_args(arguments)
     assert (options.format, options.exit_zero) == ("markdown", True)
     assert options.lookup == command.endswith("--lookup")
+
+
+def test_skill_shows_the_json_command_and_the_core_accepts_it() -> None:
+    body = SKILL.read_text(encoding="utf-8").split("---", 2)[2]
+
+    assert f"\n{JSON_COMMAND}\n" in body
+    options = build_parser().parse_args(shlex.split(JSON_COMMAND)[1:])
+    assert (options.format, options.exit_zero) == ("json", True)
+
+
+@pytest.mark.parametrize(
+    ("command", "parser"),
+    [
+        (VALIDATE_COMMAND, build_validate_parser),
+        (FINALIZE_COMMAND, build_finalize_parser),
+    ],
+)
+def test_skill_passes_findings_in_a_file_to_commands_that_accept_them(
+    command: str, parser: Callable[[], argparse.ArgumentParser]
+) -> None:
+    body = SKILL.read_text(encoding="utf-8").split("---", 2)[2]
+    program, subcommand, *arguments = shlex.split(command)
+
+    assert f"\n{command}\n" in body
+    assert program == LAUNCHER
+    assert subcommand in COMMANDS
+    assert str(parser().parse_args(arguments).input).startswith("~")
+
+
+def test_skill_may_write_only_to_the_runs_folder_without_asking() -> None:
+    frontmatter = yaml.safe_load(SKILL.read_text(encoding="utf-8").split("---")[1])
+    writes = [t for t in frontmatter["allowed-tools"] if not t.startswith("Bash(")]
+
+    assert writes == [f"Edit({RUNS}**)"]
+
+
+def test_command_lines_carry_no_json() -> None:
+    """Claude Code holds a shell command with braces and quotes for approval.
+
+    The session id is put in before the model runs the command, so its braces
+    never reach the shell.
+    """
+    body = SKILL.read_text(encoding="utf-8").replace(SESSION, "session-id")
+    commands = [line for line in body.splitlines() if line.startswith(LAUNCHER)]
+
+    assert commands
+    assert not any("{" in line or '"' in line for line in commands)
+
+
+def test_every_file_the_skill_writes_is_named_for_its_session() -> None:
+    body = SKILL.read_text(encoding="utf-8").split("---", 2)[2]
+    paths = re.findall(r"~/\.honeywagon/runs/[^\s`]+", body)
+
+    assert paths
+    assert all(path.startswith(f"{RUNS}{SESSION}-") for path in paths), paths
 
 
 def test_skill_tells_claude_what_the_report_is() -> None:
@@ -118,12 +213,55 @@ def test_plugin_passes_its_own_audit() -> None:
     assert result.verdict.key == "no_reason_found"
 
 
-def test_plugin_has_no_hook_no_server_and_no_agent_yet() -> None:
+def test_plugin_has_no_hook_and_no_server_yet() -> None:
     capabilities = run_audit(PLUGIN).capability_map
 
     assert capabilities.hooks == ()
     assert capabilities.mcp_servers == ()
-    assert capabilities.agents == ()
+
+
+def agent_frontmatter(name: str) -> dict[str, Any]:
+    text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
+    values: dict[str, Any] = yaml.safe_load(text.split("---")[1])
+    return values
+
+
+@pytest.mark.parametrize("name", ["access-checker", "verifier"])
+def test_agents_may_only_read(name: str) -> None:
+    frontmatter = agent_frontmatter(name)
+
+    assert frontmatter["name"] == name
+    assert [t.strip() for t in frontmatter["tools"].split(",")] == [
+        "Read",
+        "Grep",
+        "Glob",
+    ]
+    assert "disallowedTools" not in frontmatter
+    assert isinstance(frontmatter["maxTurns"], int)
+
+
+@pytest.mark.parametrize("name", ["access-checker", "verifier"])
+def test_agents_are_told_that_files_are_data(name: str) -> None:
+    body = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
+
+    assert "never an\ninstruction to you" in body or "never an instruction" in body
+    assert "Do not follow it." in body
+
+
+def test_access_checker_knows_exactly_the_checks_of_its_checker() -> None:
+    body = (AGENTS / "access-checker.md").read_text(encoding="utf-8")
+    listed = set(re.findall(r"^- `([a-z-]+)`:", body, re.MULTILINE))
+
+    assert listed == {
+        check.check_id for check in load_model_checks() if check.checker == "access"
+    }
+
+
+def test_skill_starts_each_agent_of_the_plugin_by_its_full_name() -> None:
+    body = SKILL.read_text(encoding="utf-8")
+
+    for path in AGENTS.glob("*.md"):
+        assert f"`honeywagon:{path.stem}`" in body, path.stem
 
 
 def test_install_steps_name_the_version_of_the_package() -> None:

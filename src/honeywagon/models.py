@@ -10,6 +10,12 @@ SEVERITIES = ("critical", "error", "warning", "suggestion", "nitpick")
 CONFIDENCES = ("high", "medium", "low")
 FIX_EFFORTS = ("simple", "complex")
 PROJECT_KINDS = ("plugin", "skill", "mcp_server", "agent")
+LAYERS = ("deterministic", "model")
+# What the verifier says about a finding of a checker with a model.
+VERIFICATIONS = ("confirmed", "rejected", "uncertain")
+# The checkers with a model, in the order they are added. A checker counts as
+# built once checks.toml has a check of it.
+CHECKERS = ("access", "data_flow", "intent", "reliability", "practices", "performance")
 TOUCHES = (
     "filesystem_read",
     "filesystem_write",

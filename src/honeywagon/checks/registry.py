@@ -28,6 +28,7 @@ class Hit:
 
 CheckFunction = Callable[[Analysis, Mapping[str, Any]], Iterable[Hit]]
 DEFINITION_KEYS = frozenset({"severity", "fix_effort", "kinds"})
+MODEL_LAYER = "model"
 
 
 @dataclass(frozen=True)
@@ -57,8 +58,25 @@ def register(check_id: str) -> Callable[[CheckFunction], CheckFunction]:
     return decorator
 
 
+@dataclass(frozen=True)
+class ModelCheck:
+    """A check that a checker with a model makes. The core has no code for it:
+    it verifies what the checker reports and gives it the severity defined here,
+    so that the model never decides how serious a finding is."""
+
+    check_id: str
+    checker: str
+    severity: str
+    fix_effort: str
+    kinds: frozenset[str]
+
+    @property
+    def source(self) -> str:
+        return f"checker.{self.checker}"
+
+
 def load_checks() -> tuple[Check, ...]:
-    """Return every check that has both a definition and a function."""
+    """Return every deterministic check, each with its definition and function."""
     definitions = load_data("checks.toml")
     return tuple(
         Check(
@@ -70,4 +88,25 @@ def load_checks() -> tuple[Check, ...]:
             function=_functions[check_id],
         )
         for check_id, definition in definitions.items()
+        if definition.get("layer") != MODEL_LAYER
+    )
+
+
+def load_model_checks() -> tuple[ModelCheck, ...]:
+    """Return the checks that the checkers with a model report.
+
+    They live in the same data file as the deterministic checks, so that
+    severity is set in one place for both layers.
+    """
+    definitions = load_data("checks.toml")
+    return tuple(
+        ModelCheck(
+            check_id=check_id,
+            checker=definition["checker"],
+            severity=definition["severity"],
+            fix_effort=definition["fix_effort"],
+            kinds=frozenset(definition["kinds"]),
+        )
+        for check_id, definition in definitions.items()
+        if definition.get("layer") == MODEL_LAYER
     )

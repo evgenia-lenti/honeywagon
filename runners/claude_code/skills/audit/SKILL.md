@@ -1,8 +1,13 @@
 ---
 name: audit
 description: Audit a skill, plugin, MCP server or Python agent built with Claude, and show what it can do and what it risks. Use when the user asks to audit or check such a project, or asks whether it is safe to use or to share. It only reads the project and it only advises.
-argument-hint: "[lookup]"
-allowed-tools: Bash(honeywagon-audit . --format markdown --exit-zero)
+argument-hint: "[full] [lookup]"
+allowed-tools:
+  - Bash(honeywagon-audit . --format markdown --exit-zero)
+  - Bash(honeywagon-audit . --format json --exit-zero)
+  - Bash(honeywagon-audit validate *)
+  - Bash(honeywagon-audit finalize *)
+  - Edit(~/.honeywagon/runs/**)
 ---
 
 # Audit this project with Honeywagon
@@ -14,6 +19,14 @@ that the same project always gets the same answer. Do not put your own judgment 
 their place.
 
 What the user typed after the command: $ARGUMENTS
+
+If that contains the word `full`, do the full audit in "Full audit" below, and skip
+steps 1 to 3. Otherwise do steps 1 to 3.
+
+Run every command of this skill with the Bash tool, also on Windows, and never with
+PowerShell: the commands are written for a POSIX shell, and only in the Bash tool do
+they run without asking. If there is no Bash tool, stop and tell the user that the
+audit needs one; on Windows it comes with Git for Windows.
 
 ## 1. Run the audit
 
@@ -72,3 +85,88 @@ The audit changes nothing in the project, and neither do you while you run it. D
 edit, create or delete a file as part of the audit, also not to apply a "Suggested
 change" from the report. If the user asks you afterwards to fix a finding, that is a
 new request of theirs, and you handle it as you would any other change.
+
+## Full audit
+
+The full audit adds checkers that use a model: subagents that read the project and
+report what needs judgment. A verifier then tries to refute each of their findings,
+and the program decides what is reported, how serious it is and the verdict. It costs
+more than the quick audit, because every checker and every verifier is a model call.
+
+Do it from start to end without asking the user anything: it must also run where
+nobody is there to answer. The full audit never looks up dependencies. If the user
+typed `lookup` too, tell them after the report that the lookup needs its own run of
+`/honeywagon:audit lookup`.
+
+### F1. Read what code finds
+
+Run this command from the root folder of the project, exactly as it is written:
+
+```
+honeywagon-audit . --format json --exit-zero
+```
+
+If the core is not installed, stop as step 1 says. If `project_kinds` in the answer is
+empty, there is nothing to audit: go to F5 with no checker.
+
+### F2. Run the access checker
+
+Start the `honeywagon:access-checker` subagent. In its prompt give it:
+
+- the absolute path of the project folder,
+- the `capability_map` of the answer of F1, as JSON,
+- for each finding of F1, its `check_id`, `title`, `file` and `line`.
+
+Give it nothing else, and no opinion of yours. Its answer is a JSON object with a
+`findings` list. If it fails, or does not answer with that JSON, the checker did not
+complete: go to F5 and give it the status `did_not_complete`.
+
+### F3. Check its findings against the files
+
+The program reads findings from a file in `~/.honeywagon/runs/`, a folder outside the
+project, and deletes the file once it has read it. Write nothing anywhere else. The
+names of the files start with the id of this session, so that two audits at the same
+time never take each other's file. Use the names exactly as written here.
+
+With the Write tool, write the checker's findings, unchanged, to
+`~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json` as
+`{"checker": "access", "findings": [...]}`. Then run:
+
+```
+honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json
+```
+
+The answer lists the `accepted` findings and the `rejected` ones, each with the reason.
+If some were rejected, start the access checker once more, with the same prompt as in
+F2 plus the rejected findings and their reasons, and ask it to correct each one or to
+drop it. Write its answer to the same file again and run the same command. Do this once, not more: what fails twice is dropped. Keep the accepted
+findings of both answers.
+
+### F4. Let the verifier judge each finding
+
+For each accepted finding start one `honeywagon:verifier` subagent, all of them in
+the same response so that they run together. In the prompt of each give only that
+finding as `validate` returned it: `check_id`, `title`, `file`, `line` and `evidence`,
+and the absolute path of the project folder. Do not give it the checker's
+justification, and do not give it your own view.
+
+Each answers with a JSON object with a `verdict`. Add that verdict to its finding as
+`"verification"`. A verifier that fails, or answers something else, gives no
+verification: leave the field out.
+
+### F5. Write the report
+
+With the Write tool, write everything to
+`~/.honeywagon/runs/${CLAUDE_SESSION_ID}-finalize.json` as
+`{"checkers": {"access": {"status": "completed", "findings": [...]}}}`. The findings are
+the accepted ones of F3, each with its `verification`. For a checker that did not
+complete, give `{"status": "did_not_complete", "findings": []}`. With nothing to
+audit, give `{"checkers": {}}`. Then run:
+
+```
+honeywagon-audit finalize . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-finalize.json --format markdown --exit-zero
+```
+
+Then show the report exactly as step 2 says, and add the note of step 3 without the
+question about the lookup. The same rules hold here: the audit changes nothing in the
+project, and neither do you.

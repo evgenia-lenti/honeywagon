@@ -1,11 +1,13 @@
 """The chain of steps of one audit: read, detect, map, check, classify."""
 
 from collections import Counter
+from collections.abc import Mapping
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
 from honeywagon.capability import Analysis, analyse, capability_map
-from honeywagon.checks import Check, Hit, load_checks
+from honeywagon.checks import Check, Hit, ModelCheck, load_checks
 from honeywagon.classify import confidence_of, propose_verdict
 from honeywagon.datafiles import load_texts
 from honeywagon.deps.manifests import Dependency
@@ -13,7 +15,15 @@ from honeywagon.deps.osv import Lookup
 from honeywagon.detect import detect
 from honeywagon.files import load_project
 from honeywagon.guard.redact import safe_evidence
+from honeywagon.model_findings import (
+    CheckerRun,
+    VerifiedFinding,
+    built_checkers,
+    checks_of,
+    verify,
+)
 from honeywagon.models import (
+    CHECKERS,
     SCHEMA_VERSION,
     SEVERITIES,
     CapabilityMap,
@@ -40,14 +50,24 @@ NOT_COVERED_IN_CODE = ("called_functions",)
 SQL_NOT_READ = ("partial", "unknown")
 
 
-def _finding(check: Check, hit: Hit, seen: Counter[str]) -> Finding:
+def _finding(
+    check: Check | ModelCheck,
+    hit: Hit,
+    seen: Counter[str],
+    origin: Origin,
+    verification: str | None = None,
+) -> Finding:
+    """Build a finding the same way for both layers.
+
+    Title, consequence and severity come from the data files, by check id, so
+    a finding of a model reads and weighs like one of code.
+    """
     text = load_texts()["checks"][check.check_id]
     evidence = safe_evidence(hit.evidence)
     identifier = finding_id(check.check_id, hit.file, evidence)
     seen[identifier] += 1
     if seen[identifier] > 1:
         identifier = f"{identifier}-{seen[identifier]}"
-    origin = Origin(layer=LAYER, source=check.source)
     values = {key: safe_evidence(value) for key, value in (hit.values or {}).items()}
     return Finding(
         id=identifier,
@@ -58,11 +78,20 @@ def _finding(check: Check, hit: Hit, seen: Counter[str]) -> Finding:
         evidence=evidence,
         consequence=text["consequence"].format(**values),
         severity=hit.severity or check.severity,
-        confidence=confidence_of(origin, None),
+        confidence=confidence_of(origin, verification),
         fix_effort=check.fix_effort,
         suggestion=safe_evidence(hit.suggestion) if hit.suggestion else None,
         origin=origin,
-        verification=None,
+        verification=verification,
+    )
+
+
+def _sorted(findings: list[Finding]) -> tuple[Finding, ...]:
+    return tuple(
+        sorted(
+            findings,
+            key=lambda f: (SEVERITIES.index(f.severity), f.file, f.line, f.check_id),
+        )
     )
 
 
@@ -125,11 +154,10 @@ def run_audit(root: Path, lookup: Lookup | None = None) -> RunResult:
             if not check.kinds.intersection(kinds):
                 continue
             checks_ran.append(check.check_id)
+            origin = Origin(layer=LAYER, source=check.source)
             for hit in check.function(analysis, check.options):
-                findings.append(_finding(check, hit, seen))
-        findings.sort(
-            key=lambda f: (SEVERITIES.index(f.severity), f.file, f.line, f.check_id)
-        )
+                findings.append(_finding(check, hit, seen, origin))
+        findings = list(_sorted(findings))
         verdict_key, triggered_by = propose_verdict(findings)
         if analysis.tools:
             not_checked.extend(_not_covered(key) for key in NOT_COVERED_IN_CODE)
@@ -166,3 +194,83 @@ def run_audit(root: Path, lookup: Lookup | None = None) -> RunResult:
         ),
         not_checked=tuple(not_checked),
     )
+
+
+def finalize_audit(root: Path, runs: Mapping[str, CheckerRun]) -> RunResult:
+    """Join what the checkers with a model found to the deterministic audit.
+
+    Everything a checker sent is verified again here, whether or not it went
+    through `audit validate` before: the report must not depend on the session
+    that ran the checkers having done each step. A finding the verifier
+    rejected is dropped. One it did not confirm stays, with low confidence.
+    Dependencies are never looked up here; that needs its own request.
+    """
+    result = run_audit(root)
+    if not result.project_kinds:
+        return result
+    texts = load_texts()
+    project = load_project(root)
+    kinds = result.project_kinds
+    findings = list(result.findings)
+    checks_ran = list(result.checks_ran)
+    gained: list[NotChecked] = []
+    seen: Counter[str] = Counter()
+    completed = set()
+
+    for checker in built_checkers():
+        label = texts["checkers"][checker]
+        run = runs.get(checker)
+        if run is None or run.status != "completed":
+            gained.append(NotChecked(label, "checker_did_not_complete"))
+            continue
+        completed.add(checker)
+        checks_ran.extend(checks_of(checker, kinds))
+        verified, rejected = verify(project, kinds, checker, run.findings)
+        for item in _unique(verified):
+            if item.verification == "rejected":
+                continue
+            hit = Hit(item.file, item.line, item.evidence)
+            origin = Origin(layer="model", source=item.check.source)
+            findings.append(_finding(item.check, hit, seen, origin, item.verification))
+        if rejected:
+            gained.append(
+                NotChecked(f"{label}: {len(rejected)}", "model_findings_unverified")
+            )
+    gained.extend(
+        NotChecked(texts["checkers"][checker], "checker_not_built")
+        for checker in CHECKERS
+        if checker not in built_checkers()
+    )
+
+    replaced = {"model_checkers"}
+    if "access" in completed:
+        replaced.add("dangerous_combination")
+    not_checked = [item for item in result.not_checked if item.reason not in replaced]
+    ordered = _sorted(findings)
+    verdict_key, triggered_by = propose_verdict(ordered)
+    return replace(
+        result,
+        layers_ran=(LAYER, "model") if completed else result.layers_ran,
+        checks_ran=tuple(checks_ran),
+        findings=ordered,
+        verdict=replace(
+            result.verdict,
+            key=verdict_key,
+            text=texts["verdict"][verdict_key],
+            triggered_by=triggered_by,
+        ),
+        not_checked=(*not_checked, *gained),
+    )
+
+
+def _unique(findings: list[VerifiedFinding]) -> list[VerifiedFinding]:
+    """Drop a finding that a checker reported twice for the same check and line.
+
+    Of the copies, the one the verifier judged most favourably is kept, so a
+    confirmed copy is not lost to an uncertain one.
+    """
+    rank = {"confirmed": 0, "uncertain": 1, None: 2, "rejected": 3}
+    kept: dict[tuple[str, str, int], VerifiedFinding] = {}
+    for finding in sorted(findings, key=lambda f: rank[f.verification]):
+        kept.setdefault((finding.check.check_id, finding.file, finding.line), finding)
+    return list(kept.values())

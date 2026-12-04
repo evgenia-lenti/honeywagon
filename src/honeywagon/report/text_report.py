@@ -4,6 +4,7 @@ first, findings, gaps."""
 from itertools import groupby
 from typing import Any
 
+from honeywagon.classify import COUNTING_CONFIDENCES
 from honeywagon.datafiles import load_texts
 from honeywagon.models import (
     ALL_COLUMNS,
@@ -11,6 +12,7 @@ from honeywagon.models import (
     SEVERITIES,
     CapabilityMap,
     DataScope,
+    Finding,
     Location,
     RiskMap,
     RunResult,
@@ -128,6 +130,24 @@ def _capabilities(capabilities: CapabilityMap, texts: dict[str, Any]) -> list[st
     return lines
 
 
+def split_by_confidence(
+    findings: tuple[Finding, ...],
+) -> tuple[list[Finding], list[Finding]]:
+    """Separate the findings that count from those the verifier did not confirm.
+
+    The uncertain ones are shown apart and briefly, so that they are seen
+    without being read as part of the case for the verdict.
+    """
+    certain = [f for f in findings if f.confidence in COUNTING_CONFIDENCES]
+    uncertain = [f for f in findings if f.confidence not in COUNTING_CONFIDENCES]
+    return certain, uncertain
+
+
+def partial_key(result: RunResult) -> str:
+    """Pick the note under a partial verdict by which layers ran."""
+    return "partial_with_model" if "model" in result.layers_ran else "partial"
+
+
 def render_text(result: RunResult, language: str = "en") -> str:
     texts = load_texts(language)
     labels = texts["report"]
@@ -142,7 +162,7 @@ def render_text(result: RunResult, language: str = "en") -> str:
 
     lines += ["", f"{labels['proposed_verdict']}: {result.verdict.text}"]
     if result.verdict.partial:
-        lines.append(labels["partial"])
+        lines.append(labels[partial_key(result)])
     if result.verdict.triggered_by:
         lines.append(
             f"{labels['because_of']}: {', '.join(result.verdict.triggered_by)}"
@@ -153,11 +173,12 @@ def render_text(result: RunResult, language: str = "en") -> str:
     if result.risk_map.groups:
         lines += ["", *_risks(result.risk_map, texts)]
 
+    certain, uncertain = split_by_confidence(result.findings)
     lines += ["", labels["findings"]]
-    if not result.findings:
+    if not certain:
         lines.append(f"  {labels['no_findings']}")
     for severity in SEVERITIES:
-        findings = [f for f in result.findings if f.severity == severity]
+        findings = [f for f in certain if f.severity == severity]
         if not findings:
             continue
         lines += ["", f"  {texts['severity'][severity]}"]
@@ -174,6 +195,15 @@ def render_text(result: RunResult, language: str = "en") -> str:
                 lines.append(
                     f"      {labels['suggested_change']}: {finding.suggestion}"
                 )
+
+    if uncertain:
+        lines += ["", labels["uncertain"], f"  {labels['uncertain_intro']}"]
+        for finding in uncertain:
+            severity = texts["severity"][finding.severity]
+            lines.append(
+                f"  - {finding.title} ({severity}): "
+                f"{finding.file}:{finding.line}  [{finding.id}]"
+            )
 
     lines += ["", labels["not_checked"]]
     by_reason = sorted(result.not_checked, key=lambda item: item.reason)

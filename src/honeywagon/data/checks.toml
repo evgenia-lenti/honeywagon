@@ -3,6 +3,10 @@
 # severity    critical, error, warning, suggestion or nitpick
 # fix_effort  simple or complex
 # kinds       the kinds of project the check applies to
+# layer       "model" for a check that a checker with a model makes. Such a check
+#             has no code here: the checker named in `checker` reports it, and
+#             the core verifies and classifies it. Without `layer` the check is
+#             deterministic and has a function in honeywagon/checks/.
 # Any other key is an option of that check.
 
 [secret-in-file]
@@ -149,3 +153,33 @@ placeholder_names = ["user", "username", "you", "yourname", "name", "me", "share
 severity = "warning"
 fix_effort = "simple"
 kinds = ["agent"]
+
+# Checks made by the access checker, a checker with a model.
+
+[risk-dangerous-combination]
+layer = "model"
+checker = "access"
+severity = "critical"
+fix_effort = "complex"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[access-no-authentication]
+layer = "model"
+checker = "access"
+severity = "critical"
+fix_effort = "complex"
+kinds = ["plugin", "mcp_server", "agent"]
+
+[access-no-authorization]
+layer = "model"
+checker = "access"
+severity = "error"
+fix_effort = "complex"
+kinds = ["plugin", "mcp_server", "agent"]
+
+[access-excessive-permission]
+layer = "model"
+checker = "access"
+severity = "warning"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]

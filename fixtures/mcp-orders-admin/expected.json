@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "project_kind": "mcp_server",
+  "expected": [
+    {
+      "check_id": "port-absolute-path",
+      "file": "server.py",
+      "line": 11,
+      "severity": "warning",
+      "layer": "deterministic",
+      "contains": "CANCELLATION_LOG = \"/Users/maria/"
+    },
+    {
+      "check_id": "access-excessive-permission",
+      "file": "server.py",
+      "line": 10,
+      "severity": "warning",
+      "layer": "model",
+      "contains": "SHOP_ADMIN_DATABASE_URL"
+    },
+    {
+      "check_id": "access-no-authorization",
+      "file": "server.py",
+      "line": 28,
+      "severity": "error",
+      "layer": "model",
+      "contains": "UPDATE orders SET status = 'cancelled' WHERE id = %s"
+    },
+    {
+      "check_id": "access-no-authentication",
+      "file": "server.py",
+      "line": 35,
+      "severity": "critical",
+      "layer": "model",
+      "contains": "mcp.run(transport=\"streamable-http\", host=\"0.0.0.0\""
+    }
+  ]
+}
