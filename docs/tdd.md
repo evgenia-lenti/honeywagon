@@ -576,6 +576,19 @@ It does not report the dangerous combination, which stays with the access checke
 
 **Input validation belongs to data flow, error handling to reliability.** `design.md` puts both under one requirement (F34). The checker of data flow judges whether an input is checked before it reaches a place where a wrong value does harm. The checker of reliability (step 5e) judges what happens when something fails. So one missing check is reported once.
 
+**Step 5d adds the intent versus implementation checker,** with two checks of different weight:
+
+| Check | Severity | What it is | Evidence |
+| --- | --- | --- | --- |
+| `intent-description-mismatch` | error | A description that users and the model read while the project is in use (the `description` of a skill or agent, the description or docstring of a tool, a system prompt, `plugin.json`, the README) says something its code contradicts: it says read-only and the code writes, it promises a check or a limit the code lacks | The line of the description |
+| `intent-notes-difference` | warning | Planning notes in the repo (workshop notes, a plan, a spec) say what should be built, and the code differs: it reaches data the notes do not list, does what they rule out, or lacks a rule they ask for | The line of the notes |
+
+A description is live: people and the model act on it, so a mismatch is an error, as in the catalogue of `design.md`. Notes may be out of date, and without a shell the checker cannot see when they were written, so a difference with them is a warning, which never changes the verdict. The texts of both checks are written as questions to the creator, because either the code or the text may be the one that is wrong. Only differences that matter are reported: the data reached, actions that change, delete or send something, and promised limits, confirmations or rules. Wording, versions and the choice of a library are not. A description mismatch moves its part in the risk map, at the medium tier; a difference with the notes moves nothing.
+
+The checker finds the notes itself, with `Glob` on `**/*.md` and `**/*.txt`, and judges which ones describe the project. No filter of names is written in code, because the names of such files cannot be foreseen. A project with no notes is compared with its descriptions only, and the missing notes are not a finding.
+
+It leaves to the other checkers what is theirs, even when a description is involved: data sent to an outside service goes to data flow, even when the README says that everything stays local; permissions and accounts go to access, because intent judges what the code does, not with which rights; code that only looks as if it works goes to reliability (step 5e).
+
 The flow of `/honeywagon:audit full`, in the full design:
 
 1. The skill runs the core, which produces the capability map, the risk map and the deterministic findings.
@@ -744,7 +757,7 @@ Decisions about how the tool is used:
 - [ ] **Difference between the two runners.** The measurements are made with the Agent SDK, the use is inside Claude Code. How much do the results differ, and how do we check it?
 - [ ] **Limits of the dynamic tester.** It will start project code. With what restrictions?
 - [x] **Language of the texts for the creator.** If it is Greek, the check definitions need two languages. Decided: English for now. Every such text is in one file per language (`data/text/en.toml`), so a second language is a second file with the same keys.
-- [ ] **Intent from existing documents.** How are the workshop notes located inside a repo, and what happens when they do not exist or are older than the code?
+- [x] **Intent from existing documents.** How are the workshop notes located inside a repo, and what happens when they do not exist or are older than the code? Decided in step 5d: the checker finds them itself among the Markdown and text files and judges which describe the project. Without notes only the descriptions are compared. Because their age cannot be seen, a difference with the notes is a `warning` and a question, never an error.
 - [ ] **Limits of the dependency check.** After how long without a release is a dependency considered abandoned, and which registries go into the closed list? In the first version the list has one address, the OSV database, for PyPI and npm packages.
 - [ ] **Data scope from dynamic SQL.** When the query is composed in the code, how far can the parser determine tables and columns before writing `unknown`? In the first version it does not try: only constant text is read, and a tool with composed SQL is reported as "not checked". Open for later: reading the fixed part of a composed statement.
 - [ ] **Grouping by feature in the risk map.** Is it done with code from the folder structure, or does it need a model? In the first version it is code, with one group per file that gives capabilities. Open for later: joining the files of one feature, which needs judgment.

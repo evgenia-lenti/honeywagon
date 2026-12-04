@@ -438,7 +438,7 @@ or replaces `urlopen` with a fake that plays back a recorded response.
 | --- | --- |
 | `.claude-plugin/plugin.json` | Name, version and description of the plugin |
 | `skills/audit/SKILL.md` | The command `/honeywagon:audit`, and `/honeywagon:audit full`: what Claude runs and how it shows the report |
-| `agents/access-checker.md`, `agents/data-flow-checker.md` | The checkers, one subagent per checker, which may only read |
+| `agents/access-checker.md`, `agents/data-flow-checker.md`, `agents/intent-checker.md` | The checkers, one subagent per checker, which may only read |
 | `agents/verifier.md` | The verifier, a subagent that tries to refute one finding |
 | `bin/honeywagon-audit` and `.cmd` | Find the core, as the `honeywagon` command or as a module of a Python, and run it. They install nothing |
 | `hooks/hooks.json` | One hook, before every `Read`, `Grep` and `Glob`, that runs `bin/honeywagon-guard` |

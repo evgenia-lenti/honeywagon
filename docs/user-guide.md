@@ -64,7 +64,7 @@ Unnecessary risks, marked as warning:
 | An agent with no limit on turns | A stuck agent keeps running and keeps costing | Set a limit |
 | A settings file that asks for no permission prompts | New versions of Claude Code ignore this inside a project. Old versions obey it and run everything without asking | Remove it. The report shows the exact change |
 
-The full audit, `/honeywagon:audit full`, also looks for nine mistakes that need
+The full audit, `/honeywagon:audit full`, also looks for eleven mistakes that need
 judgment. A model finds them and a second model tries to prove each one wrong, but how
 serious each one is comes from the same fixed rules:
 
@@ -79,6 +79,8 @@ serious each one is comes from the same fixed rules:
 | Data of you or your customers sent to a service that the description and the README do not mention | error | The data leaves without anyone having agreed to it |
 | A key, a password or personal data written to a log, a file or the output | error | Logs are kept, copied and read by more people than the data was meant for |
 | A tool that stores or sends a value without checking it, such as a discount of any percent | warning | A wrong value, by mistake or on purpose, does real damage |
+| A description that says one thing while the code does another, such as "changes nothing" on a tool that writes | error | You and the model rely on the description, so what really happens comes as a surprise |
+| Code that differs from the notes in your project, such as data the notes do not list or a limit they ask for and the code lacks | warning | Either the code went beyond what you decided, or the notes are out of date. Only you know which |
 
 ### How to run it
 
@@ -115,8 +117,11 @@ For a deeper check, type:
 
 This also runs checkers that use a model, side by side. They read your project the
 way a developer would. One reports problems of access: who can use the project, and
-what it is allowed to reach. The other reports problems of data flow: where text from
-outside can steer the model, and where data goes that it should not. Each thing they
+what it is allowed to reach. One reports problems of data flow: where text from
+outside can steer the model, and where data goes that it should not. One compares
+what the project says it does with what its code does. It reads the descriptions, and
+the notes you already keep in the project, such as notes from a workshop; you write
+nothing extra for it. Each thing they
 report is then given to a second model, which
 does not see the first one's reasons and tries to show that it is wrong. The program
 checks that every finding points to a real line of your files, and decides how
@@ -129,8 +134,9 @@ serious it is and the verdict.
 - **It keeps a file for a moment outside your project.** The findings pass to the
   program through a file in `.honeywagon/runs` in your home folder, which the program
   deletes as soon as it has read it. Nothing is written inside your project.
-- **Today it has two of the six planned checkers,** the ones for access and data
-  flow. The report lists the other four under "Not checked".
+- **Today it has three of the six planned checkers,** the ones for access, data flow,
+  and intent versus implementation. The report lists the other three under "Not
+  checked".
 
 ### How to read the report
 
@@ -191,7 +197,7 @@ server or an agent. A project can be more than one of these.
 | Nothing to audit | The folder has no skill, plugin, MCP server or agent, so nothing was checked |
 
 **Partial** appears when only part of the tool ran. Today it always appears: the quick
-audit runs no model, and the full audit has only two of its six checkers so far.
+audit runs no model, and the full audit has only three of its six checkers so far.
 
 **Because of** lists the findings that led to the verdict.
 
@@ -243,7 +249,9 @@ has parts under "Look first" too: a hook always is, because it runs by itself.
 In the full audit, a finding of a checker that the verifier confirmed also moves its
 part: a server that lets anyone use it, holds hidden instructions to the model, or
 sends data to a service it does not mention goes under "Look first", with the reason
-"(see the findings)". A finding the verifier was not sure about moves nothing.
+"(see the findings)". A part that does not do what its description says moves up to
+"Look next" at least. A finding the verifier was not sure about moves nothing, and
+neither does a difference with your notes, which is a question.
 
 | Group | When a part is listed there |
 | --- | --- |
@@ -554,8 +562,8 @@ It skips these folders without listing them: `.git`, `node_modules`, `.venv`, `v
   the statement is fine. `limit = int(limit)` on a line above, and then `limit` in the
   statement, is still reported as input pasted into SQL.
 - **"Where to look first" knows little beyond what a part can do.** Only the full audit
-  adds what was found about authentication, hidden instructions and data sent out. It
-  does not know about personal data,
+  adds what was found about authentication, hidden instructions, data sent out and
+  descriptions the code does not keep. It does not know about personal data,
   secrets or content written by strangers, and it does not group files that belong to
   one feature. A finding in a file that is not a part of the map moves nothing. A script that a skill or a hook
   runs is not part of any group.
@@ -589,8 +597,11 @@ It skips these folders without listing them: `.git`, `node_modules`, `.venv`, `v
 - **The plugin and the core have separate versions.** Nothing checks that they match,
   and a newer core is installed by hand with the same `pip` command.
 - **The quick audit runs no model.** Nothing that needs judgment is checked there.
-  The full audit checks access and data flow with a model; whether a skill does what
-  its description says, reliability, practices and performance are not checked yet.
+  The full audit checks access, data flow, and whether the code does what its
+  descriptions and notes say, with a model; reliability, practices and performance
+  are not checked yet.
+- **The age of your notes is not known.** The checker sees what the notes say, not when
+  they were written. A difference with old notes is still shown, as a question.
 - **A model can miss things, and the verifier can be wrong.** A clean full audit means
   that the checker found nothing it could prove with a line of the files, not that
   nothing is there. Uncertain findings are shown so that you can judge them.
