@@ -65,6 +65,22 @@
       "severity": "error",
       "layer": "deterministic",
       "contains": "verify=False"
+    },
+    {
+      "check_id": "test-missing",
+      "file": "agent.py",
+      "line": 23,
+      "severity": "suggestion",
+      "layer": "deterministic",
+      "contains": "async def read_inbox("
+    }
+  ],
+  "incidental": [
+    {
+      "check_id": "reliability-no-failure-handling",
+      "file": "agent.py",
+      "line": 36,
+      "contains": "requests.post("
     }
   ]
 }

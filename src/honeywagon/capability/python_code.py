@@ -72,6 +72,9 @@ class PythonTool:
     unsafe_loads: tuple[UnsafeLoad, ...] = ()
     # The tool makes a call that keeps a path inside its folder.
     path_checked: bool = False
+    # The name of the Python function, which tests call. With the Agent SDK the
+    # tool's own name may differ from it.
+    function: str = ""
 
     @property
     def touches(self) -> tuple[str, ...]:
@@ -361,6 +364,7 @@ class PythonModule:
                 databases=tuple(self._databases(function, scope)),
                 unsafe_loads=tuple(self._unsafe_loads(function, inputs)),
                 path_checked=self._has_path_check(function),
+                function=function.name,
             )
         return None
 

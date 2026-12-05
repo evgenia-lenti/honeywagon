@@ -2,6 +2,7 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -91,6 +92,17 @@ def test_suggested_change_is_shown_as_code() -> None:
     report = markdown_of("agent-support-triage")
 
     assert 'Suggested change: `permission_mode="default",`' in report
+
+
+def test_test_cases_of_a_finding_are_listed_with_their_fixed_text() -> None:
+    result = run_audit(fixture_project("mcp-customer-db"))
+    first = replace(result.findings[0], zombies=("O", "B"))
+
+    report = render_markdown(replace(result, findings=(first, *result.findings[1:])))
+
+    cases = report[report.index("Tests to add:") :]
+    assert cases.index("- One: ") < cases.index("- Boundaries: ")
+    assert "- Zero: " not in report
 
 
 # What comes from the project must not change the layout

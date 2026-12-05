@@ -661,6 +661,54 @@ def test_test_with_a_temporary_database_is_not_flagged(
     assert run("test-real-database", project) == []
 
 
+def test_file_of_tools_without_any_test_is_found_at_its_first_tool(
+    make_project: ProjectMaker,
+) -> None:
+    project = make_project(mcp_tool("return value"))
+
+    assert places("test-missing", project) == [("server.py", TOOL_LINE)]
+
+
+def test_test_that_names_another_thing_does_not_cover_the_tools(
+    make_project: ProjectMaker,
+) -> None:
+    test = "def test_sum():\n    assert sum([1, 2]) == 3\n"
+    project = make_project({**mcp_tool("return value"), "tests/test_sum.py": test})
+
+    assert places("test-missing", project) == [("server.py", TOOL_LINE)]
+
+
+def test_file_whose_tool_a_test_names_is_not_flagged(
+    make_project: ProjectMaker,
+) -> None:
+    test = "from server import do\n\n\ndef test_do():\n    assert do('x') == 'x'\n"
+    project = make_project({**mcp_tool("return value"), "tests/test_do.py": test})
+
+    assert run("test-missing", project) == []
+
+
+def test_agent_tool_is_matched_by_its_function_name(make_project: ProjectMaker) -> None:
+    tools = (
+        "from claude_agent_sdk import tool\n\n\n"
+        '@tool("lookup_customer", "Look up a customer", {"email": str})\n'
+        "async def find(args):\n    return {}\n"
+    )
+    test = "from agent import find\n\n\ndef test_find():\n    assert find\n"
+    project = make_project({"agent.py": tools, "test_agent.py": test})
+
+    assert run("test-missing", project) == []
+
+
+def test_tools_defined_inside_a_test_file_are_not_checked(
+    make_project: ProjectMaker,
+) -> None:
+    project = make_project(
+        {"tests/test_server.py": mcp_tool("return value")["server.py"]}
+    )
+
+    assert run("test-missing", project) == []
+
+
 def test_database_opened_outside_the_tests_is_not_this_check(
     make_project: ProjectMaker,
 ) -> None:

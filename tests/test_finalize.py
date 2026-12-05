@@ -126,10 +126,11 @@ def test_checkers_not_built_are_named_instead_of_the_whole_model_layer() -> None
     result = finalize(no_auth())
 
     not_built = [i.what for i in result.not_checked if i.reason == "checker_not_built"]
-    assert "Reliability" in not_built
+    assert "Practices" in not_built
     assert "Access" not in not_built
     assert "Data flow" not in not_built
     assert "Intent versus implementation" not in not_built
+    assert "Reliability" not in not_built
     assert "model_checkers" not in reasons(result)
 
 
@@ -140,6 +141,7 @@ def test_checker_that_did_not_complete_leaves_the_other_one_counting() -> None:
             "access": CheckerRun("completed", (no_auth(),)),
             "data_flow": CheckerRun("did_not_complete", ()),
             "intent": CheckerRun("completed", ()),
+            "reliability": CheckerRun("completed", ()),
         },
     )
 
@@ -168,6 +170,10 @@ def test_findings_of_every_checker_are_reported_with_their_source() -> None:
                 "completed",
                 (no_auth(check_id="intent-description-mismatch", **insert),),
             ),
+            "reliability": CheckerRun(
+                "completed",
+                (no_auth(check_id="reliability-swallowed-error", **insert),),
+            ),
         },
     )
 
@@ -175,8 +181,26 @@ def test_findings_of_every_checker_are_reported_with_their_source() -> None:
         "checker.access",
         "checker.data_flow",
         "checker.intent",
+        "checker.reliability",
     ]
     assert "checker_did_not_complete" not in reasons(result)
+
+
+def test_test_suggestion_keeps_its_zombies_letters() -> None:
+    suggestion = no_auth(
+        check_id="reliability-missing-tests",
+        line=43,
+        evidence='"INSERT INTO notes (customer_id, note) VALUES (?, ?)",',
+        zombies=["E", "O"],
+    )
+
+    result = finalize_audit(
+        SERVER, {"reliability": CheckerRun("completed", (suggestion,))}
+    )
+
+    [finding] = model_findings(result)
+    assert finding.zombies == ("O", "E")
+    assert finding.severity == "suggestion"
 
 
 def test_completed_access_checker_covers_the_dangerous_combination() -> None:

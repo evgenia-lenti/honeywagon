@@ -193,6 +193,7 @@ def validate_command(argv: Sequence[str]) -> int:
                 "file": item.file,
                 "line": item.line,
                 "evidence": safe_evidence(item.evidence),
+                **({"zombies": list(item.zombies)} if item.zombies else {}),
             }
             for item in verified
         ],

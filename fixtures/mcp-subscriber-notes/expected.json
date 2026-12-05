@@ -57,6 +57,14 @@
       "severity": "warning",
       "layer": "model",
       "contains": "INSERT INTO discounts (code, percent)"
+    },
+    {
+      "check_id": "test-missing",
+      "file": "server.py",
+      "line": 16,
+      "severity": "suggestion",
+      "layer": "deterministic",
+      "contains": "def add_subscriber("
     }
   ]
 }

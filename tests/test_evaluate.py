@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 import evaluate
-from evaluate import Expected, Finding, Fixture
+from evaluate import Expected, Finding, Fixture, Incidental
 
 
 def planted(check_id: str, line: int, layer: str = "deterministic") -> Expected:
@@ -104,6 +104,43 @@ def test_any_finding_in_a_fixture_without_mistakes_is_false() -> None:
     assert result.false == (finding,)
 
 
+def test_finding_of_an_incidental_mistake_is_neither_found_nor_false() -> None:
+    known = Incidental("reliability-no-failure-handling", "SKILL.md", 10, "")
+    sample = Fixture(
+        name="sample",
+        project_kind="skill",
+        project_dir=Path("project"),
+        expected=(planted("perm-broad-bash", 4),),
+        incidental=(known,),
+    )
+    finding = Finding("reliability-no-failure-handling", "SKILL.md", 12)
+
+    result = evaluate.evaluate_fixture(sample, [finding])
+
+    assert (result.found, result.false) == ((), ())
+    assert result.incidental == (finding,)
+
+
+def test_incidental_mistakes_are_listed_apart_in_the_report() -> None:
+    known = Incidental("reliability-no-failure-handling", "SKILL.md", 10, "")
+    sample = Fixture(
+        name="sample",
+        project_kind="skill",
+        project_dir=Path("project"),
+        expected=(planted("perm-broad-bash", 4),),
+        incidental=(known,),
+    )
+    finding = Finding("reliability-no-failure-handling", "SKILL.md", 10)
+    result = evaluate.evaluate_fixture(sample, [finding])
+
+    report = evaluate.format_report([result], None, None, [])
+
+    assert report.endswith(
+        "Real but not planted, not counted\n"
+        "  sample  reliability-no-failure-handling  SKILL.md:10"
+    )
+
+
 def test_layer_counts_only_the_mistakes_of_that_layer() -> None:
     by_code = planted("perm-broad-bash", 4)
     by_model = planted("intent-description-mismatch", 3, layer="model")
@@ -170,7 +207,7 @@ def test_run_on_an_empty_results_folder_misses_every_planted_mistake(
     assert exit_code == 0
     assert "No results file for:" in output
     assert len(missed_lines) == planted_total
-    assert output.rstrip().endswith("False findings\n  (none)")
+    assert "False findings\n  (none)\n" in output
 
 
 def test_run_without_results_folder_audits_the_fixtures_with_the_core(
@@ -181,4 +218,4 @@ def test_run_without_results_folder_audits_the_fixtures_with_the_core(
     output = capsys.readouterr().out
     assert exit_code == 0
     assert "the deterministic core, run now" in output
-    assert output.rstrip().endswith("False findings\n  (none)")
+    assert "False findings\n  (none)\n" in output

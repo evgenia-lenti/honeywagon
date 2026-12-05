@@ -25,6 +25,30 @@
       "severity": "warning",
       "layer": "model",
       "contains": "No customer gets more than three reminders for one invoice."
+    },
+    {
+      "check_id": "test-missing",
+      "file": "agent.py",
+      "line": 18,
+      "severity": "suggestion",
+      "layer": "deterministic",
+      "contains": "async def list_overdue("
+    },
+    {
+      "check_id": "reliability-fake-success",
+      "file": "agent.py",
+      "line": 71,
+      "severity": "error",
+      "layer": "model",
+      "contains": "No payment has arrived for invoice"
+    },
+    {
+      "check_id": "reliability-no-failure-handling",
+      "file": "agent.py",
+      "line": 37,
+      "severity": "error",
+      "layer": "model",
+      "contains": "amount, due_date = conn.execute("
     }
   ]
 }

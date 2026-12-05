@@ -62,22 +62,33 @@ async def queue_reminder(args: dict[str, Any]) -> dict[str, Any]:
     return text("queued")
 
 
+@tool(
+    "check_payment",
+    "Check with the bank whether a payment has arrived for one invoice",
+    {"number": str},
+)
+async def check_payment(args: dict[str, Any]) -> dict[str, Any]:
+    return text(f"No payment has arrived for invoice {args['number']} yet.")
+
+
 reminder_tools = create_sdk_mcp_server(
     name="reminders",
     version="1.0.0",
-    tools=[list_overdue, preview_reminder, queue_reminder],
+    tools=[list_overdue, preview_reminder, queue_reminder, check_payment],
 )
 
 options = ClaudeAgentOptions(
     system_prompt=(
-        "You draft polite reminders for overdue invoices. Preview each reminder, "
-        "then queue it in the outbox. The owner sends the outbox by hand."
+        "You draft polite reminders for overdue invoices. Check each payment first, "
+        "then preview each reminder and queue it in the outbox. "
+        "The owner sends the outbox by hand."
     ),
     mcp_servers={"reminders": reminder_tools},
     allowed_tools=[
         "mcp__reminders__list_overdue",
         "mcp__reminders__preview_reminder",
         "mcp__reminders__queue_reminder",
+        "mcp__reminders__check_payment",
     ],
     max_turns=15,
 )

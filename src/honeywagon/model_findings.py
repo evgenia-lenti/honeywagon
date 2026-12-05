@@ -15,7 +15,7 @@ from honeywagon.checks.registry import ModelCheck, load_model_checks
 from honeywagon.datafiles import load_texts
 from honeywagon.files import Project
 from honeywagon.guard.redact import safe_evidence
-from honeywagon.models import CHECKERS, VERIFICATIONS
+from honeywagon.models import CHECKERS, VERIFICATIONS, ZOMBIES
 
 # How far from the stated line the evidence may be. The same tolerance as the
 # comparison with the fixtures, because models often miscount lines a little.
@@ -50,6 +50,7 @@ class VerifiedFinding:
     line: int
     evidence: str
     verification: str | None
+    zombies: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -143,6 +144,25 @@ def _field(raw: dict[str, Any], name: str, kind: type) -> Any:
     return value
 
 
+def _zombies(raw: dict[str, Any], check: ModelCheck) -> tuple[str, ...]:
+    """Read the ZOMBIES letters of a check that needs them, in their order.
+
+    Only letters from the closed list pass, so no text of the model reaches the
+    report: each letter is shown with its fixed text. A check that does not take
+    letters ignores the field.
+    """
+    if not check.zombies:
+        return ()
+    letters = raw.get("zombies")
+    if (
+        not isinstance(letters, list)
+        or not letters
+        or any(letter not in ZOMBIES for letter in letters)
+    ):
+        raise _Invalid("missing_field", field="zombies")
+    return tuple(letter for letter in ZOMBIES if letter in letters)
+
+
 class _Invalid(Exception):
     def __init__(self, kind: str, **values: object) -> None:
         super().__init__(kind)
@@ -168,6 +188,7 @@ def _verify_one(
     check = checks.get(check_id)
     if check is None:
         raise _Invalid("unknown_check", check_id=check_id, allowed=", ".join(checks))
+    zombies = _zombies(raw, check)
     path = _relative_path(file, project)
     if path is None:
         raise _Invalid("outside_project")
@@ -190,7 +211,9 @@ def _verify_one(
         # The redacted form matches too: a finding that went through
         # `audit validate` carries the line as that command shows it.
         if evidence in _squeeze(text) or evidence in _squeeze(safe_evidence(text)):
-            return VerifiedFinding(check, path, number, text.strip(), verification)
+            return VerifiedFinding(
+                check, path, number, text.strip(), verification, zombies
+            )
     raise _Invalid(
         "evidence_not_found", file=path, line=line, tolerance=EVIDENCE_TOLERANCE
     )

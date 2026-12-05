@@ -139,7 +139,10 @@ def _risks(risks: RiskMap, texts: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _finding(finding: Finding, labels: dict[str, Any]) -> list[str]:
+def _finding(
+    finding: Finding, labels: dict[str, Any], zombies: dict[str, str]
+) -> list[str]:
+    """One finding, with the fixed text of each test case its checker named."""
     fence = "`" * max(3, _longest_backtick_run(finding.evidence) + 1)
     lines = [
         f"- **{finding.title}**",
@@ -157,6 +160,10 @@ def _finding(finding: Finding, labels: dict[str, Any]) -> list[str]:
     ]
     if finding.suggestion:
         lines += [f"  {labels['suggested_change']}: {code(finding.suggestion)}", ""]
+    if finding.zombies:
+        lines += [f"  {labels['tests_to_add']}:", ""]
+        lines += [f"  - {zombies[letter]}" for letter in finding.zombies]
+        lines.append("")
     return lines
 
 
@@ -198,7 +205,7 @@ def render_markdown(result: RunResult, language: str = "en") -> str:
             continue
         lines += [f"### {texts['severity'][severity]}", ""]
         for finding in findings:
-            lines += _finding(finding, labels)
+            lines += _finding(finding, labels, texts["zombies"])
     if uncertain:
         lines += [f"## {labels['uncertain']}", "", f"*{labels['uncertain_intro']}*", ""]
         for finding in uncertain:

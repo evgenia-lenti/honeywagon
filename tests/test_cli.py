@@ -111,6 +111,7 @@ def test_json_report_is_the_whole_result(capsys: pytest.CaptureFixture[str]) -> 
         "suggestion",
         "origin",
         "verification",
+        "zombies",
     }
 
 

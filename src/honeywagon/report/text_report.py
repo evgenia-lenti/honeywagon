@@ -195,6 +195,9 @@ def render_text(result: RunResult, language: str = "en") -> str:
                 lines.append(
                     f"      {labels['suggested_change']}: {finding.suggestion}"
                 )
+            if finding.zombies:
+                lines.append(f"      {labels['tests_to_add']}:")
+                lines += [f"        - {texts['zombies'][z]}" for z in finding.zombies]
 
     if uncertain:
         lines += ["", labels["uncertain"], f"  {labels['uncertain_intro']}"]

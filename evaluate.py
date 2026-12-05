@@ -11,6 +11,9 @@ Without --results it runs the deterministic core on every fixture.
 <folder> holds one <fixture>.json per fixture: a JSON list of findings, or an
 object with a "findings" list. Each finding needs "check_id", "file" and "line".
 
+A finding that matches an entry of a fixture's "incidental" list is a real
+mistake that was not planted: it counts neither as found nor as false.
+
 The core is given recorded answers of the OSV database, from
 fixtures/advisories.json, so that the numbers are the same on every run and no
 network is used. --online asks the database itself. --record asks it and
@@ -47,6 +50,16 @@ class Expected:
 
 
 @dataclass(frozen=True)
+class Incidental:
+    """A real mistake in a fixture that was not planted, and is not counted."""
+
+    check_id: str
+    file: str
+    line: int
+    contains: str
+
+
+@dataclass(frozen=True)
 class Finding:
     check_id: str
     file: str
@@ -59,6 +72,7 @@ class Fixture:
     project_kind: str
     project_dir: Path
     expected: tuple[Expected, ...]
+    incidental: tuple[Incidental, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +81,7 @@ class FixtureResult:
     found: tuple[Expected, ...]
     missed: tuple[Expected, ...]
     false: tuple[Finding, ...]
+    incidental: tuple[Finding, ...] = ()
 
 
 @dataclass
@@ -94,6 +109,9 @@ def load_fixtures(fixtures_dir: Path) -> list[Fixture]:
                 project_kind=data["project_kind"],
                 project_dir=expected_file.parent / "project",
                 expected=tuple(Expected(**entry) for entry in data["expected"]),
+                incidental=tuple(
+                    Incidental(**entry) for entry in data.get("incidental", [])
+                ),
             )
         )
     return fixtures
@@ -181,10 +199,14 @@ def evaluate_fixture(
     A finding matches a planted mistake with the same check and file whose line
     is within LINE_TOLERANCE. With a layer, only that layer's mistakes are
     counted, and a finding that matches a mistake of the other layer is ignored.
+    A finding that matches no planted mistake but an incidental one is set aside:
+    the mistake is real, so it is not false, and it was not planted, so it is not
+    found either.
     """
     unmatched = list(fixture.expected)
     found = []
     false = []
+    incidental = []
     for finding in findings:
         candidates = [
             expected
@@ -194,7 +216,10 @@ def evaluate_fixture(
             and abs(expected.line - finding.line) <= LINE_TOLERANCE
         ]
         if not candidates:
-            false.append(finding)
+            if _matches_incidental(fixture, finding):
+                incidental.append(finding)
+            else:
+                false.append(finding)
             continue
         closest = min(
             candidates, key=lambda expected: abs(expected.line - finding.line)
@@ -206,6 +231,16 @@ def evaluate_fixture(
         found=tuple(e for e in found if layer in (None, e.layer)),
         missed=tuple(e for e in unmatched if layer in (None, e.layer)),
         false=tuple(false),
+        incidental=tuple(incidental),
+    )
+
+
+def _matches_incidental(fixture: Fixture, finding: Finding) -> bool:
+    return any(
+        known.check_id == finding.check_id
+        and known.file == finding.file
+        and abs(known.line - finding.line) <= LINE_TOLERANCE
+        for known in fixture.incidental
     )
 
 
@@ -282,6 +317,14 @@ def format_report(
         for finding in result.false
     ]
     lines += false or ["  (none)"]
+
+    lines += ["", "Real but not planted, not counted"]
+    incidental = [
+        f"  {result.fixture.name}  {finding.check_id}  {finding.file}:{finding.line}"
+        for result in results
+        for finding in result.incidental
+    ]
+    lines += incidental or ["  (none)"]
     return "\n".join(lines)
 
 

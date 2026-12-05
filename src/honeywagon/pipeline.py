@@ -232,7 +232,8 @@ def finalize_audit(root: Path, runs: Mapping[str, CheckerRun]) -> RunResult:
                 continue
             hit = Hit(item.file, item.line, item.evidence)
             origin = Origin(layer="model", source=item.check.source)
-            findings.append(_finding(item.check, hit, seen, origin, item.verification))
+            finding = _finding(item.check, hit, seen, origin, item.verification)
+            findings.append(replace(finding, zombies=item.zombies))
         if rejected:
             gained.append(
                 NotChecked(f"{label}: {len(rejected)}", "model_findings_unverified")

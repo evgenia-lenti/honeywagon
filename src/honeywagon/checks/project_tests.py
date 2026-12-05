@@ -1,4 +1,4 @@
-"""Where the project's own tests run."""
+"""Whether the project's tools have tests, and where those tests run."""
 
 import ast
 import re
@@ -33,3 +33,27 @@ def real_database(analysis: Analysis, options: Mapping[str, Any]) -> Iterator[Hi
                 if not is_temporary(target, temporary_names):
                     line = module.file.lines[call.lineno - 1]
                     yield Hit(module.file.path, call.lineno, line)
+
+
+@register("test-missing")
+def missing_tests(analysis: Analysis, options: Mapping[str, Any]) -> Iterator[Hit]:
+    """One finding per file of tools that no test file names at all.
+
+    A test is matched by name, not by call: whether a named tool is really
+    tested is judgment, which the reliability checker makes. One finding per
+    file keeps a project without any test from filling the report.
+    """
+    tests = [m.file for m in analysis.python if TEST_FILE.search(m.file.path)]
+    words = {word for file in tests for line in file.lines for word in _words(line)}
+    for module in analysis.python:
+        if TEST_FILE.search(module.file.path) or not module.tools:
+            continue
+        names = {name for tool in module.tools for name in (tool.name, tool.function)}
+        if not names & words:
+            first = module.tools[0]
+            yield Hit(first.file, first.line, module.file.lines[first.line - 1])
+
+
+def _words(line: str) -> list[str]:
+    """The identifiers on one line of a test file."""
+    return re.findall(r"[A-Za-z_][A-Za-z0-9_]*", line)

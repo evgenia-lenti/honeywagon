@@ -69,6 +69,8 @@ class ModelCheck:
     severity: str
     fix_effort: str
     kinds: frozenset[str]
+    # The finding must name the ZOMBIES cases worth testing, as letters.
+    zombies: bool = False
 
     @property
     def source(self) -> str:
@@ -106,6 +108,7 @@ def load_model_checks() -> tuple[ModelCheck, ...]:
             severity=definition["severity"],
             fix_effort=definition["fix_effort"],
             kinds=frozenset(definition["kinds"]),
+            zombies=definition.get("zombies", False),
         )
         for check_id, definition in definitions.items()
         if definition.get("layer") == MODEL_LAYER

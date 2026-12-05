@@ -4,7 +4,7 @@ import re
 import pytest
 
 import evaluate
-from evaluate import Expected, Fixture
+from evaluate import Expected, Fixture, Incidental
 
 FIXTURES = evaluate.load_fixtures(evaluate.FIXTURES_DIR)
 PLANTED = [(item, expected) for item in FIXTURES for expected in item.expected]
@@ -79,3 +79,44 @@ def test_expected_file_never_repeats_a_secret(pair: tuple[Fixture, Expected]) ->
     _, expected = pair
 
     assert not any(prefix in expected.contains for prefix in SECRET_PREFIXES)
+
+
+INCIDENTAL = [(item, known) for item in FIXTURES for known in item.incidental]
+
+
+def incidental_id(pair: tuple[Fixture, Incidental]) -> str:
+    item, known = pair
+    return f"{item.name}:{known.check_id}:{known.line}"
+
+
+def test_the_clean_fixture_has_no_incidental_mistake() -> None:
+    clean = next(item for item in FIXTURES if item.name == "clean-plugin")
+
+    assert clean.incidental == ()
+
+
+@pytest.mark.parametrize("pair", INCIDENTAL, ids=incidental_id)
+def test_incidental_mistake_points_at_its_line(
+    pair: tuple[Fixture, Incidental],
+) -> None:
+    item, known = pair
+    lines = (item.project_dir / known.file).read_text("utf-8").splitlines()
+
+    assert re.fullmatch(r"[a-z]+(-[a-z]+)+", known.check_id)
+    assert known.contains
+    assert 1 <= known.line <= len(lines)
+    assert known.contains in lines[known.line - 1]
+
+
+@pytest.mark.parametrize("pair", INCIDENTAL, ids=incidental_id)
+def test_incidental_mistake_is_not_also_planted(
+    pair: tuple[Fixture, Incidental],
+) -> None:
+    item, known = pair
+
+    assert not any(
+        planted.check_id == known.check_id
+        and planted.file == known.file
+        and abs(planted.line - known.line) <= evaluate.LINE_TOLERANCE
+        for planted in item.expected
+    )

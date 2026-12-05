@@ -111,13 +111,14 @@ empty, there is nothing to audit: go to F5 with no checker.
 
 ### F2. Run the checkers
 
-There are three checkers. Each has a name, a subagent and a file:
+There are four checkers. Each has a name, a subagent and a file:
 
 | Checker | Subagent | File |
 | --- | --- | --- |
 | `access` | `honeywagon:access-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json` |
 | `data_flow` | `honeywagon:data-flow-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-data_flow.json` |
 | `intent` | `honeywagon:intent-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-intent.json` |
+| `reliability` | `honeywagon:reliability-checker` | `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-reliability.json` |
 
 Start all of them in the same response, so that they run together, each with
 `run_in_background: false`, and wait for their answers. Never start a subagent of this
@@ -148,6 +149,7 @@ run the command of that checker:
 honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-access.json
 honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-data_flow.json
 honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-intent.json
+honeywagon-audit validate . --input ~/.honeywagon/runs/${CLAUDE_SESSION_ID}-reliability.json
 ```
 
 Each answer lists the `accepted` findings and the `rejected` ones, each with the
@@ -164,7 +166,7 @@ all of them in the same response so that they run together, each with
 `run_in_background: false`, as in F2. In the prompt of each give only that
 finding as `validate` returned it: `check_id`, `title`, `file`, `line` and `evidence`,
 and the absolute path of the project folder. Do not give it the checker's
-justification, and do not give it your own view.
+justification, its `zombies` letters, or your own view.
 
 Each answers with a JSON object with a `verdict` and a `reason`. Add only the value of
 `verdict`, a single word, to its finding as `"verification"`, for example
@@ -176,9 +178,9 @@ the field out.
 
 With the Write tool, write everything to
 `~/.honeywagon/runs/${CLAUDE_SESSION_ID}-finalize.json` as
-`{"checkers": {"access": {"status": "completed", "findings": [...]}, "data_flow": {"status": "completed", "findings": [...]}, "intent": {"status": "completed", "findings": [...]}}}`.
-The findings of each checker are its accepted ones of F3, each with its
-`verification`. For a checker that did not complete, give
+`{"checkers": {"access": {"status": "completed", "findings": [...]}, "data_flow": {"status": "completed", "findings": [...]}, "intent": {"status": "completed", "findings": [...]}, "reliability": {"status": "completed", "findings": [...]}}}`.
+The findings of each checker are its accepted ones of F3, as `validate` returned
+them, `zombies` included when there are any, each with its `verification`. For a checker that did not complete, give
 `{"status": "did_not_complete", "findings": []}`. With nothing to audit, give
 `{"checkers": {}}`. Then run:
 

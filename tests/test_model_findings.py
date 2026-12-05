@@ -189,8 +189,8 @@ def test_each_rejection_names_the_position_of_its_finding() -> None:
     assert [r.index for r in rejected] == [1]
 
 
-def test_access_data_flow_and_intent_are_the_checkers_built() -> None:
-    assert built_checkers() == ("access", "data_flow", "intent")
+def test_the_first_four_checkers_are_built() -> None:
+    assert built_checkers() == ("access", "data_flow", "intent", "reliability")
 
 
 def test_finding_of_a_check_of_another_checker_is_rejected() -> None:
@@ -206,6 +206,38 @@ def test_finding_of_the_data_flow_checker_is_accepted() -> None:
 
     assert rejected == []
     assert verified[0].check.checker == "data_flow"
+
+
+def missing_tests(**fields: Any) -> dict[str, Any]:
+    return finding(check_id="reliability-missing-tests", **fields)
+
+
+def test_zombies_letters_are_kept_in_their_order_without_repeats() -> None:
+    raw = missing_tests(zombies=["E", "Z", "E", "B"])
+
+    verified, _ = verify(load_project(SERVER), KINDS, "reliability", (raw,))
+
+    assert verified[0].zombies == ("Z", "B", "E")
+
+
+@pytest.mark.parametrize("zombies", [None, [], ["Z", "X"], "ZOE", [1]])
+def test_test_suggestion_without_valid_zombies_letters_is_rejected(
+    zombies: Any,
+) -> None:
+    raw = missing_tests() if zombies is None else missing_tests(zombies=zombies)
+
+    _, rejected = verify(load_project(SERVER), KINDS, "reliability", (raw,))
+
+    assert rejected[0].kind == "missing_field"
+    assert "zombies" in rejected[0].message
+
+
+def test_zombies_letters_are_ignored_on_a_check_that_takes_none() -> None:
+    raw = finding(check_id="reliability-hollow-test", zombies=["Z"])
+
+    verified, _ = verify(load_project(SERVER), KINDS, "reliability", (raw,))
+
+    assert verified[0].zombies == ()
 
 
 def test_finding_of_the_intent_checker_is_accepted() -> None:
@@ -231,7 +263,7 @@ def test_validate_input_names_its_checker_and_its_findings() -> None:
     [
         "not json",
         "[]",
-        json.dumps({"checker": "reliability", "findings": []}),
+        json.dumps({"checker": "practices", "findings": []}),
         json.dumps({"checker": "access", "findings": {}}),
     ],
 )

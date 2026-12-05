@@ -57,6 +57,60 @@
       "severity": "critical",
       "layer": "deterministic",
       "contains": "open(f\"exports/{filename}\")"
+    },
+    {
+      "check_id": "reliability-hollow-test",
+      "file": "tests/test_server.py",
+      "line": 32,
+      "severity": "warning",
+      "layer": "model",
+      "contains": "def test_add_note():"
+    },
+    {
+      "check_id": "reliability-missing-tests",
+      "file": "server.py",
+      "line": 61,
+      "severity": "suggestion",
+      "layer": "model",
+      "contains": "def read_export(filename: str) -> str:"
+    }
+  ],
+  "incidental": [
+    {
+      "check_id": "risk-dangerous-combination",
+      "file": "server.py",
+      "line": 9,
+      "contains": "mcp = MCPServer(\"customer-db\")"
+    },
+    {
+      "check_id": "access-excessive-permission",
+      "file": "server.py",
+      "line": 54,
+      "contains": "sqlite3.connect(DB_PATH)"
+    },
+    {
+      "check_id": "reliability-no-failure-handling",
+      "file": "server.py",
+      "line": 23,
+      "contains": "subprocess.run("
+    },
+    {
+      "check_id": "reliability-no-failure-handling",
+      "file": "server.py",
+      "line": 33,
+      "contains": "urlopen(url)"
+    },
+    {
+      "check_id": "reliability-no-failure-handling",
+      "file": "server.py",
+      "line": 63,
+      "contains": "open(f\"exports/{filename}\")"
+    },
+    {
+      "check_id": "reliability-hollow-test",
+      "file": "tests/test_server.py",
+      "line": 20,
+      "contains": "def test_export_customers_names_the_file():"
     }
   ]
 }

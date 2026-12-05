@@ -123,6 +123,31 @@ def test_validate_hides_a_secret_and_finalize_still_accepts_the_finding(
     assert "access-excessive-permission" in {f["check_id"] for f in result["findings"]}
 
 
+def test_zombies_letters_pass_from_validate_to_the_report(
+    runs: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = {
+        "check_id": "reliability-missing-tests",
+        "file": "server.py",
+        "line": 43,
+        "evidence": "INSERT INTO notes",
+        "zombies": ["E", "Z"],
+    }
+    data = {"checker": "reliability", "findings": [raw]}
+    main(["validate", SERVER, "--input", write_input(runs, data)])
+    [accepted] = json.loads(capsys.readouterr().out)["accepted"]
+
+    finding = {**accepted, "verification": "confirmed"}
+    run = {"reliability": {"status": "completed", "findings": [finding]}}
+    path = write_input(runs, {"checkers": run})
+    main(["finalize", SERVER, "--input", path, "--format", "markdown"])
+    output = capsys.readouterr().out
+
+    assert accepted["zombies"] == ["Z", "E"]
+    tests = output.index("Tests to add:")
+    assert tests < output.index("- Zero: ") < output.index("- Exceptions: ")
+
+
 def test_finalize_writes_the_report_with_the_checker_findings(
     runs: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

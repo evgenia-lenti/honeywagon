@@ -105,6 +105,12 @@ connect_calls = ["sqlite3.connect"]
 # Names that mark a target as temporary.
 temporary_names = ["tmp_path", "tmpdir", "tmp_path_factory", "tempfile"]
 
+# A file of tools that no test file names. One finding per file, at its first tool.
+[test-missing]
+severity = "suggestion"
+fix_effort = "complex"
+kinds = ["plugin", "mcp_server", "agent"]
+
 [mcp-unpinned-server]
 severity = "warning"
 fix_effort = "simple"
@@ -250,3 +256,44 @@ checker = "intent"
 severity = "warning"
 fix_effort = "complex"
 kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+# Checks made by the reliability checker, a checker with a model. A file whose
+# tools have no test at all is test-missing, found by code.
+
+[reliability-swallowed-error]
+layer = "model"
+checker = "reliability"
+severity = "error"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[reliability-no-failure-handling]
+layer = "model"
+checker = "reliability"
+severity = "error"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[reliability-fake-success]
+layer = "model"
+checker = "reliability"
+severity = "error"
+fix_effort = "complex"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+[reliability-hollow-test]
+layer = "model"
+checker = "reliability"
+severity = "warning"
+fix_effort = "simple"
+kinds = ["plugin", "skill", "mcp_server", "agent"]
+
+# A tool left out of the tests of its file. The finding names the ZOMBIES cases
+# worth testing, as letters.
+[reliability-missing-tests]
+layer = "model"
+checker = "reliability"
+severity = "suggestion"
+fix_effort = "simple"
+kinds = ["plugin", "mcp_server", "agent"]
+zombies = true

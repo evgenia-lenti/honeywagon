@@ -41,6 +41,14 @@
       "severity": "error",
       "layer": "model",
       "contains": "Cancel one of your own orders before it ships."
+    },
+    {
+      "check_id": "test-missing",
+      "file": "server.py",
+      "line": 24,
+      "severity": "suggestion",
+      "layer": "deterministic",
+      "contains": "def cancel_order("
     }
   ]
 }

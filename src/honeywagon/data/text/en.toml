@@ -53,6 +53,10 @@ consequence = "The step that needs this file fails, or Claude makes something up
 title = "A test opens the real database"
 consequence = "Running the tests reads or changes real data, and the tests pass or fail depending on what the database holds that day."
 
+[checks.test-missing]
+title = "No test calls the tools in this file"
+consequence = "Nothing shows that these tools work beyond the time they were tried by hand, so the next change can break them unnoticed. Start with the everyday case of each tool, then nothing to find, many results, the limits of its arguments, the shape of its answer, and a failure of what it calls."
+
 [checks.mcp-plain-http]
 title = "An MCP server is reached without encryption"
 consequence = "The address starts with http and not https, so everything sent to this server and everything it answers, including any key, can be read and changed by whoever sits on the network in between."
@@ -125,6 +129,35 @@ consequence = "Users and the model trust the description and act on it, so what 
 title = "The code differs from the notes in the project: is that on purpose?"
 consequence = "The notes say what was meant to be built. Either the code goes beyond them or leaves something out, or the notes are out of date. Only the creator knows which."
 
+[checks.reliability-swallowed-error]
+title = "An error is caught and thrown away"
+consequence = "When something fails, the caller, and the model, are told that it worked. Nobody learns that the work was not done until its absence is noticed."
+
+[checks.reliability-no-failure-handling]
+title = "A call that can fail has nothing to catch the failure"
+consequence = "When it fails, the tool stops with a raw error that the model cannot act on, and a half-done task may be left behind."
+
+[checks.reliability-fake-success]
+title = "The code pretends to do its work"
+consequence = "It answers with fixed or sample data, or reports success without doing the work, so everyone who relies on it is told something that is not true."
+
+[checks.reliability-hollow-test]
+title = "A test that cannot fail"
+consequence = "It checks nothing, or it is switched off, so it passes whatever the code does and gives a confidence that nothing backs."
+
+[checks.reliability-missing-tests]
+title = "No test calls this tool, while its neighbours have tests"
+consequence = "The tests of this file leave this tool out, so a change can break it without any test noticing."
+
+[zombies]
+Z = "Zero: nothing to find, an empty input, or no optional arguments."
+O = "One: the everyday case, with one record."
+M = "Many: many results, and many calls in a row."
+B = "Boundaries: the smallest and largest values its arguments allow."
+I = "Interface: the shape of its answer, and of its errors."
+E = "Exceptions: what it calls fails, a permission is refused, the text is hostile."
+S = "Simple: the everyday tasks that the description of the project names."
+
 [checkers]
 access = "Access"
 data_flow = "Data flow"
@@ -180,6 +213,7 @@ no_findings = "No findings."
 confidence = "confidence"
 fix = "fix"
 suggested_change = "Suggested change"
+tests_to_add = "Tests to add"
 not_checked = "Not checked"
 more_files = "and {count} more"
 none = "none"

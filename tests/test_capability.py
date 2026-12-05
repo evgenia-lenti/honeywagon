@@ -341,3 +341,17 @@ def test_tool_that_passes_its_input_through_a_local_name_is_still_free_form(
     assert tools(capability_map(analyse(project))) == {
         "run": (("database",), "free_form")
     }
+
+
+def test_agent_tool_keeps_both_its_name_and_its_function(
+    make_project: ProjectMaker,
+) -> None:
+    code = (
+        "from claude_agent_sdk import tool\n\n\n"
+        '@tool("lookup_customer", "Look up a customer", {"email": str})\n'
+        "async def find(args):\n    return {}\n"
+    )
+
+    [tool] = analyse(make_project({"agent.py": code})).tools
+
+    assert (tool.name, tool.function) == ("lookup_customer", "find")

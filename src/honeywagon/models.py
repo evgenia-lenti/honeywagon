@@ -16,6 +16,9 @@ VERIFICATIONS = ("confirmed", "rejected", "uncertain")
 # The checkers with a model, in the order they are added. A checker counts as
 # built once checks.toml has a check of it.
 CHECKERS = ("access", "data_flow", "intent", "reliability", "practices", "performance")
+# The cases of a test suggestion, in their order: Zero, One, Many, Boundaries,
+# Interface, Exceptions, Simple. A checker names them; the text comes from data.
+ZOMBIES = ("Z", "O", "M", "B", "I", "E", "S")
 TOUCHES = (
     "filesystem_read",
     "filesystem_write",
@@ -54,6 +57,8 @@ class Finding:
     suggestion: str | None
     origin: Origin
     verification: str | None
+    # The ZOMBIES cases a test suggestion names, as letters, in their order.
+    zombies: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
