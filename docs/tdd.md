@@ -589,6 +589,22 @@ The checker finds the notes itself, with `Glob` on `**/*.md` and `**/*.txt`, and
 
 It leaves to the other checkers what is theirs, even when a description is involved: data sent to an outside service goes to data flow, even when the README says that everything stays local; permissions and accounts go to access, because intent judges what the code does, not with which rights; code that only looks as if it works goes to reliability (step 5e).
 
+**Step 5e adds the reliability checker, and a check in code for tools without tests.** Whether any test names the tools of a file is one right answer, so code decides it: `test-missing` (`suggestion`) is one finding per Python file whose tools no test file names, at the first tool of the file, so that a project without tests gets one line per file and not one per tool. A test file is the same as for `test-real-database`, and a test names a tool when the tool's name or the name of its function appears in it as a word. The checker judges the rest:
+
+| Check | Severity | What it is | Evidence |
+| --- | --- | --- | --- |
+| `reliability-swallowed-error` | error | An error is caught and thrown away, so the caller is told the work was done | The `except` line |
+| `reliability-no-failure-handling` | error | A call that can fail in normal use has no handling in the tool or above it, or its answer says whether it worked and nothing looks at it | The call |
+| `reliability-fake-success` | error | Fixed or sample data presented as real, or success reported without trying the work | The line that returns it |
+| `reliability-hollow-test` | warning | A test with no assertion, one always true, or one switched off | The `def` or the skip |
+| `reliability-missing-tests` | suggestion | A tool that no test calls, in a file whose other tools have tests | The `def` of the tool, with ZOMBIES letters |
+
+**ZOMBIES as letters.** The design wants each suggestion to cite values of the code, which needs the writer, out of the first version. Instead the checker names the cases worth testing as letters from the closed list `Z O M B I E S`, and the finding carries them in `zombies`. The core accepts only those letters, puts them in their order, and the report shows each with its fixed text from the `[zombies]` table of the text file. So the suggestion is specific to the tool, and no text of the model reaches the report. A `reliability-missing-tests` finding without valid letters is rejected by `validate`; on any other check the field is ignored.
+
+Gaps in a tool that a test already calls (`[partial]` above) are not reported in the first version: they would be noise in projects that are correct, such as the clean fixture. The boundaries: input validation stays with data flow, a promise of a description with intent, a test against the real database and a file without tests with code. Within the checker, code that tries the work but never looks at whether it worked (a return code, an HTTP status or an `ok` field left unread) is a failure without handling, not fake success: fake success is reserved for code that does not try at all.
+
+A fixture may hold real mistakes that were not planted, because code that is wrong on purpose is rarely wrong in one place only. They are listed under `incidental` in its `expected.json`, and `evaluate.py` counts a finding on one of them neither as found nor as false. So a checker that finds a true mistake is not punished, and a fixture does not have to grow past its limit of planted mistakes.
+
 The flow of `/honeywagon:audit full`, in the full design:
 
 1. The skill runs the core, which produces the capability map, the risk map and the deterministic findings.

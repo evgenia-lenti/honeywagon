@@ -69,7 +69,7 @@ src/honeywagon/
     references.py     ref-missing-file
     portability.py    port-absolute-path
     instructions.py   prompt-injection-text
-    project_tests.py  test-real-database
+    project_tests.py  test-real-database, test-missing
   deps/
     manifests.py      the dependencies a project declares, with file and line
     osv.py            the lookup of known vulnerabilities, the only network use
@@ -166,7 +166,11 @@ own file. One `finalize` file then carries them all.
 
 1. Add a table per check to `checks.toml` with `layer = "model"`, `checker`,
    `severity`, `fix_effort` and `kinds`. No function. The severity is the one the
-   report shows; the model never sets it.
+   report shows; the model never sets it. Add `zombies = true` for a test suggestion:
+   then `validate` requires a `zombies` list of letters from `models.ZOMBIES`, keeps
+   it in their order on `VerifiedFinding.zombies` and in its answer, and the finding
+   carries it as `Finding.zombies`. The report shows each letter with its text from
+   the `[zombies]` table of the text file, never words of the model.
 2. Add its `title` and `consequence` to `text/en.toml` under `[checks.<id>]`, and the
    checker's label under `[checkers]` if it is new.
 3. If a confirmed finding of the check should move its part in "Where to look
@@ -438,7 +442,7 @@ or replaces `urlopen` with a fake that plays back a recorded response.
 | --- | --- |
 | `.claude-plugin/plugin.json` | Name, version and description of the plugin |
 | `skills/audit/SKILL.md` | The command `/honeywagon:audit`, and `/honeywagon:audit full`: what Claude runs and how it shows the report |
-| `agents/access-checker.md`, `agents/data-flow-checker.md`, `agents/intent-checker.md` | The checkers, one subagent per checker, which may only read |
+| `agents/access-checker.md`, `agents/data-flow-checker.md`, `agents/intent-checker.md`, `agents/reliability-checker.md` | The checkers, one subagent per checker, which may only read |
 | `agents/verifier.md` | The verifier, a subagent that tries to refute one finding |
 | `bin/honeywagon-audit` and `.cmd` | Find the core, as the `honeywagon` command or as a module of a Python, and run it. They install nothing |
 | `hooks/hooks.json` | One hook, before every `Read`, `Grep` and `Glob`, that runs `bin/honeywagon-guard` |
@@ -526,8 +530,11 @@ the file are the same and the line is within three lines.
 
 - **found:** a planted mistake that was reported.
 - **missed:** a planted mistake that was not reported.
-- **false:** a finding that matches no planted mistake. On `clean-plugin` every
-  finding is false.
+- **false:** a finding that matches no planted mistake and no incidental one. On
+  `clean-plugin` every finding is false.
+- **incidental:** a finding on a real mistake that was not planted, listed in the
+  fixture's `incidental` list. It is listed apart and not counted. Add one only for a
+  mistake you have read and confirmed, never to silence a finding you have not.
 
 The numbers are shown per check, per kind of project and per fixture, never as one
 total. `--layer deterministic` counts only the mistakes that code is expected to find.

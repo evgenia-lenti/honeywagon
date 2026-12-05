@@ -49,6 +49,8 @@ change that finds it.
 | Keys are recognised by the shape of known providers | A password, or the key of a service that is not in `secret_patterns.toml`. The exception is a key in a header of an MCP server, which is found by its place | Not planned | A rule for names such as `PASSWORD` and `TOKEN`, measured on the clean fixture for false findings |
 | A file is read or not by the ending of its name, and only `.env` is known by its whole name | A key in `.env.local` or `.env.production`. The file is listed under "not checked" as a kind of file that is not read | Not planned | Read every file whose name starts with `.env`, with a fixture |
 | `perm-bypass-in-settings` has unit tests but no fixture. It is listed as the one exception in `tests/test_fixture_evaluation.py` | — | The rule in `CLAUDE.md` asks for a fixture | Plant it in a fixture and remove the exception |
+| `test-missing` takes a tool as tested when a test file names it | A test file that only imports a tool, or names it in a comment, counts as a test of it | Not planned | Follow the calls in the test functions, which code can do |
+| Only tools are checked for tests | A script that a skill or a hook runs, or the code an agent runs outside its tools, gets no `test-missing` | Not planned | Count those files as parts that need tests, with a fixture |
 | `test-real-database` knows only SQLite | A test that connects to PostgreSQL or MySQL on a real host | Not planned | Add the connect calls of other drivers to `checks.toml`, with a fixture |
 | `ref-missing-file` knows two forms: `${CLAUDE_SKILL_DIR}/...` and Markdown links | A skill that says "run publish.sh" in plain text | Left out on purpose: a file name in a sentence may be a file of the user | Decide after seeing real skills |
 | `inject-sql` treats a value as input even after it was turned into a number on a line above | `limit = int(limit)` and then `limit` in an f-string is reported. `int(limit)` inside the statement is not | Not planned | Follow the order of the lines inside a tool |
@@ -71,7 +73,7 @@ change that finds it.
 
 | Gap | Example of what is missed | In the design? | What closes it |
 | --- | --- | --- | --- |
-| Beyond what a part can do, it knows only the findings of the access, data flow and intent checkers | Personal data, secrets, content written by strangers, complex logic | Yes: the TDD lists them as signals of the risk map | The other checkers with a model, in steps 5e and 5f |
+| Beyond what a part can do, it knows only the findings of the access, data flow and intent checkers | Personal data, secrets, content written by strangers, complex logic | Yes: the TDD lists them as signals of the risk map | The findings of reliability move nothing, by decision in step 5e. Practices and performance, in step 5f |
 | A finding in a file that is not a part of the map moves nothing | A confirmed finding in a helper module that a tool imports | Not planned | Follows the gap of files of one feature that are not joined |
 | One group per file. Files of one feature are not joined | A skill and the MCP server it uses are two groups | The TDD has it as an open question | Needs judgment, so a model |
 | A script that a skill or a hook runs belongs to no group | A hook that runs `scripts/check.py`: the hook is listed, the script is not | Not planned | Follow the command of a hook or the steps of a skill to the file |
@@ -95,6 +97,8 @@ change that finds it.
 | The verdict of the verifier is carried by the model session | Code checks every finding against the files, but cannot check that the session passed on what the verifier said unchanged | Not planned | A local MCP server, where the verifier reports to code directly. Out of the first version |
 | The full audit does not look up dependencies | A full report lists the dependencies as not looked up | Decided in step 5a: a command that may run without asking must not send anything | Run `/honeywagon:audit lookup` as well |
 | The subagents stay in the foreground only because the skill says so | If the session starts a checker in the background anyway, the permissions of the skill are gone when it resumes, and a headless run stops without a report | Not planned | A way of Claude Code to keep the permissions of a skill until its work is done, or a local MCP server that the subagents report to |
+| Gaps in a tool that a test already calls are not reported | A test that checks only the everyday case of a tool, and never its failure | The TDD marks such a gap `[partial]` | Report it once its noise is measured on correct projects, such as the clean fixture |
+| A test suggestion names the kinds of test, not the values | "Boundaries: the smallest and largest values its arguments allow", without saying which values | The TDD wants real values from the code. Decided in step 5e: fixed text per letter | The writer, which words each finding. Out of the first version |
 | The age of the planning notes is not known | Notes written before a change of plan still count, and their difference with the code is shown | Decided in step 5d: such a difference is a `warning` and a question, never an error | Read the date of each file from git, which needs a shell the checkers do not have; the core could pass it to them |
 | The report does not say whether planning notes were found | A project without notes gets no finding about them, and the reader cannot tell whether the notes were missing or agreed with the code | Not planned | A field in the checker's answer that names the notes it read, shown under "not checked" when there were none |
 | The checker's own reason is not shown | Every finding of one check reads the same consequence. What the checker saw in this project is lost | The design has a writer that words each finding. Out of the first version | The writer |
@@ -109,7 +113,7 @@ These are decided and have a place. They are listed so that the list is complete
 
 | What | When |
 | --- | --- |
-| Reliability, practices, performance: the other three checkers | Steps 5e and 5f |
+| Practices, performance: the last two checkers, with the "Observations" section | Step 5f |
 | Trials on real projects | Step 5, on the author's own projects, kept outside this repository |
 | A way to run the audit on GitHub | Step 6 |
 | Report text in a second language, and an option to choose it | Not scheduled. The structure is ready |

@@ -64,7 +64,13 @@ Unnecessary risks, marked as warning:
 | An agent with no limit on turns | A stuck agent keeps running and keeps costing | Set a limit |
 | A settings file that asks for no permission prompts | New versions of Claude Code ignore this inside a project. Old versions obey it and run everything without asking | Remove it. The report shows the exact change |
 
-The full audit, `/honeywagon:audit full`, also looks for eleven mistakes that need
+A gap, marked as suggestion:
+
+| What it finds | Why it matters | What you can do |
+| --- | --- | --- |
+| A file of tools that no test mentions | Nothing shows that the tools work beyond the time they were tried, so the next change can break them unnoticed | Ask Claude or a developer for a test of each tool, starting with the everyday case. One line per file, at its first tool |
+
+The full audit, `/honeywagon:audit full`, also looks for sixteen mistakes that need
 judgment. A model finds them and a second model tries to prove each one wrong, but how
 serious each one is comes from the same fixed rules:
 
@@ -81,6 +87,11 @@ serious each one is comes from the same fixed rules:
 | A tool that stores or sends a value without checking it, such as a discount of any percent | warning | A wrong value, by mistake or on purpose, does real damage |
 | A description that says one thing while the code does another, such as "changes nothing" on a tool that writes | error | You and the model rely on the description, so what really happens comes as a surprise |
 | Code that differs from the notes in your project, such as data the notes do not list or a limit they ask for and the code lacks | warning | Either the code went beyond what you decided, or the notes are out of date. Only you know which |
+| An error that is caught and thrown away, so the tool still answers "ok" | error | When something fails, you and the model are told that it worked |
+| A call that can fail, such as a customer who is not found, with nothing to catch the failure, or a message sent without looking at whether it arrived | error | The tool stops with a raw error, or says "sent" when nothing was sent, and a task may be left half done |
+| Code that pretends to do its work, such as a "check with the bank" that always gives the same answer | error | Everyone who relies on it is told something that is not true |
+| A test that cannot fail: no check in it, or switched off | warning | It passes whatever the code does, and gives a confidence that nothing backs |
+| A tool that the tests leave out, while the other tools of its file have tests | suggestion | A change can break it unnoticed. The report lists which kinds of test to add for it |
 
 ### How to run it
 
@@ -121,7 +132,8 @@ what it is allowed to reach. One reports problems of data flow: where text from
 outside can steer the model, and where data goes that it should not. One compares
 what the project says it does with what its code does. It reads the descriptions, and
 the notes you already keep in the project, such as notes from a workshop; you write
-nothing extra for it. Each thing they
+nothing extra for it. One looks at what happens when something fails, at code that
+only pretends to work, and at your tests. Each thing they
 report is then given to a second model, which
 does not see the first one's reasons and tries to show that it is wrong. The program
 checks that every finding points to a real line of your files, and decides how
@@ -134,9 +146,9 @@ serious it is and the verdict.
 - **It keeps a file for a moment outside your project.** The findings pass to the
   program through a file in `.honeywagon/runs` in your home folder, which the program
   deletes as soon as it has read it. Nothing is written inside your project.
-- **Today it has three of the six planned checkers,** the ones for access, data flow,
-  and intent versus implementation. The report lists the other three under "Not
-  checked".
+- **Today it has four of the six planned checkers,** the ones for access, data flow,
+  intent versus implementation, and reliability. The report lists the other two under
+  "Not checked".
 
 ### How to read the report
 
@@ -197,7 +209,7 @@ server or an agent. A project can be more than one of these.
 | Nothing to audit | The folder has no skill, plugin, MCP server or agent, so nothing was checked |
 
 **Partial** appears when only part of the tool ran. Today it always appears: the quick
-audit runs no model, and the full audit has only three of its six checkers so far.
+audit runs no model, and the full audit has only four of its six checkers so far.
 
 **Because of** lists the findings that led to the verdict.
 
@@ -284,6 +296,11 @@ Each finding has four lines:
 
 Some findings have a fifth line, **Suggested change**. It is the line as it should
 become. The tool writes it only when it is certain of the exact text.
+
+A tool that your tests leave out comes with **Tests to add**: the kinds of test worth
+writing for it, chosen from a fixed list of seven (zero, one, many, boundaries,
+interface, exceptions, simple). The wording of each is always the same. Hand the list
+to Claude or a developer as a starting point; the tool never writes the tests.
 
 `confidence` says how the finding was made:
 
@@ -598,8 +615,11 @@ It skips these folders without listing them: `.git`, `node_modules`, `.venv`, `v
   and a newer core is installed by hand with the same `pip` command.
 - **The quick audit runs no model.** Nothing that needs judgment is checked there.
   The full audit checks access, data flow, and whether the code does what its
-  descriptions and notes say, with a model; reliability, practices and performance
-  are not checked yet.
+  descriptions and notes say, and reliability, with a model; practices and
+  performance are not checked yet.
+- **A tool counts as tested when a test file mentions its name.** A test that only
+  imports it counts too. Which cases a test misses, for a tool that has one, is not
+  reported.
 - **The age of your notes is not known.** The checker sees what the notes say, not when
   they were written. A difference with old notes is still shown, as a question.
 - **A model can miss things, and the verifier can be wrong.** A clean full audit means

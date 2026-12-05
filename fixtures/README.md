@@ -15,12 +15,12 @@ audit must report them, and a full audit must still find the other mistakes.
 | --- | --- | --- |
 | `skill-release-notes` | skill | 5 |
 | `plugin-team-helper` | plugin | 9 |
-| `mcp-customer-db` | MCP server | 7 |
-| `agent-support-triage` | agent | 8 |
-| `mcp-orders-admin` | MCP server | 5 |
+| `mcp-customer-db` | MCP server | 9 |
+| `agent-support-triage` | agent | 9 |
+| `mcp-orders-admin` | MCP server | 6 |
 | `skill-meeting-digest` | skill | 4 |
-| `mcp-subscriber-notes` | MCP server | 7 |
-| `agent-invoice-reminders` | agent | 3 |
+| `mcp-subscriber-notes` | MCP server | 8 |
+| `agent-invoice-reminders` | agent | 6 |
 | `clean-plugin` | plugin | 0 |
 
 ## Layout
@@ -62,6 +62,25 @@ Each fixture has two parts:
 | `contains` | Text that must be on that line. A test checks it, so a moved line is noticed. For a secret, only the name of the variable, never the value |
 
 `clean-plugin` has an empty `expected` list. Any finding there is a false finding.
+
+Code that is wrong on purpose is often wrong in more places than the ones planted. A
+real mistake that was not planted goes in an optional `incidental` list, with
+`check_id`, `file`, `line` and `contains`:
+
+```json
+"incidental": [
+  {
+    "check_id": "reliability-no-failure-handling",
+    "file": "server.py",
+    "line": 33,
+    "contains": "urlopen(url)"
+  }
+]
+```
+
+`evaluate.py` counts a finding on an incidental mistake neither as found nor as
+false, and lists it apart. A test checks that its line still holds `contains`, and that
+it is not also planted. `clean-plugin` has none.
 
 ## `advisories.json`
 
